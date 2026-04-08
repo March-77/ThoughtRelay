@@ -1,0 +1,361 @@
+{
+  "config": {
+    "benchmark": "humaneval",
+    "model_a": "Qwen/Qwen2.5-1.5B-Instruct",
+    "model_b": "Qwen/Qwen2.5-0.5B-Instruct",
+    "device": "cuda",
+    "mode": "all",
+    "max_samples": 1,
+    "latent_steps": 10,
+    "max_new_tokens": 512,
+    "temperature": 0.01,
+    "top_p": 0.95,
+    "seed": 42
+  },
+  "direct": {
+    "summary": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 1,
+      "ci_95_lo": 0.0,
+      "ci_95_hi": 0.7934567085261071
+    },
+    "samples": [
+      {
+        "task_id": "HumanEval/0",
+        "prompt": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n",
+        "raw_output": "```python\nimport math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n```",
+        "extracted_code": "import math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False",
+        "correct": false,
+        "error": "Traceback (most recent call last):\n  File \"/tmp/tmpa64wh39r.py\", line 3, in <module>\n    def has_close_elements(numbers: List[float], threshold: float) -> bool:\n                                    ^^^^\nNameError: name 'List' is not defined. Did you mean: 'list'?",
+        "wall_time": 1.5560488749997603,
+        "prompt_tokens": 160,
+        "output_tokens": 65,
+        "total_tokens": 225,
+        "tokens_per_sec": 144.59700052804232,
+        "peak_memory_mb": 14.8564453125,
+        "mode": "direct"
+      }
+    ]
+  },
+  "latent": {
+    "summary": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 1,
+      "ci_95_lo": 0.0,
+      "ci_95_hi": 0.7934567085261071
+    },
+    "samples": [
+      {
+        "task_id": "HumanEval/0",
+        "prompt": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n",
+        "raw_output": "```python\nimport math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    numbers.sort()\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n```\n\nThis revised version sorts the input list `numbers` before iterating through pairs of elements to check their distance from each other. It uses absolute value (`abs`) to calculate the difference between elements and compares this with the provided `threshold`. If such a pair is found, it returns `True`, indicating that there exist two numbers within the specified distance. If no such pair exists after checking all possible combinations, it returns `False`.",
+        "extracted_code": "import math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    numbers.sort()\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False",
+        "correct": false,
+        "error": "Traceback (most recent call last):\n  File \"/tmp/tmpldkn9l3m.py\", line 3, in <module>\n    def has_close_elements(numbers: List[float], threshold: float) -> bool:\n                                    ^^^^\nNameError: name 'List' is not defined. Did you mean: 'list'?",
+        "wall_time": 8.124632716999258,
+        "total_prompt_tokens": 352,
+        "total_latent_steps": 10,
+        "total_output_tokens": 155,
+        "total_tokens": 517,
+        "tokens_per_sec": 63.63364573001254,
+        "peak_memory_mb": 76.6826171875,
+        "codec_overhead_ms": 18.085259000145015,
+        "thoughtrelay_wire_bytes": 5075069,
+        "agents": [
+          {
+            "name": "Coder",
+            "role": "coder",
+            "prompt_tokens": 167,
+            "latent_steps": 10,
+            "kv_seq_len_after": 177,
+            "wire_bytes": 5075069,
+            "codec_time_ms": 18.085259000145015,
+            "agent_time_ms": 3983.298654999089,
+            "output": ""
+          },
+          {
+            "name": "Reviewer",
+            "role": "reviewer",
+            "prompt_tokens": 185,
+            "output_tokens": 155,
+            "kv_seq_len_input": 177,
+            "agent_time_ms": 4131.600116999834,
+            "output": "```python\nimport math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    numbers.sort()\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n```\n\nThis revised version sorts the input list `numbers` before iterating through pairs of elements to check their distance from each other. It uses absolute value (`abs`) to calculate the difference between elements and compares this with the provided `threshold`. If such a pair is found, it returns `True`, indicating that there exist two numbers within the specified distance. If no such pair exists after checking all possible combinations, it returns `False`."
+          }
+        ],
+        "mode": "latent"
+      }
+    ]
+  },
+  "text": {
+    "summary": {
+      "accuracy": 1.0,
+      "correct": 1,
+      "total": 1,
+      "ci_95_lo": 0.20654329147389294,
+      "ci_95_hi": 1.0
+    },
+    "samples": [
+      {
+        "task_id": "HumanEval/0",
+        "prompt": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n",
+        "raw_output": "```python\nfrom typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    \"\"\"\n    numbers.sort()\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n```",
+        "extracted_code": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    \"\"\"\n    numbers.sort()\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False",
+        "correct": true,
+        "error": null,
+        "wall_time": 3.4102789890002896,
+        "total_prompt_tokens": 420,
+        "total_output_tokens": 139,
+        "total_tokens": 559,
+        "total_context_tokens": 42,
+        "tokens_per_sec": 163.91620797096977,
+        "peak_memory_mb": 28.70263671875,
+        "agents": [
+          {
+            "name": "Coder",
+            "role": "coder",
+            "prompt_tokens": 167,
+            "output_tokens": 42,
+            "context_tokens": 0,
+            "agent_time_ms": 1066.5384589992755,
+            "output": "numbers.sort()\nfor i in range(len(numbers)):\n    for j in range(i + 1, len(numbers)):\n        if abs(numbers[i] - numbers[j]) < threshold:\n            return True\nreturn False"
+          },
+          {
+            "name": "Reviewer",
+            "role": "reviewer",
+            "prompt_tokens": 253,
+            "output_tokens": 97,
+            "context_tokens": 42,
+            "agent_time_ms": 2343.722384001012,
+            "output": "```python\nfrom typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    \"\"\"\n    numbers.sort()\n    for i in range(len(numbers)):\n        for j in range(i + 1, len(numbers)):\n            if abs(numbers[i] - numbers[j]) < threshold:\n                return True\n    return False\n```"
+          }
+        ],
+        "mode": "text"
+      }
+    ]
+  },
+  "rosetta": {
+    "summary": {
+      "accuracy": 1.0,
+      "correct": 1,
+      "total": 1,
+      "ci_95_lo": 0.20654329147389294,
+      "ci_95_hi": 1.0
+    },
+    "samples": [
+      {
+        "task_id": "HumanEval/0",
+        "prompt": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n",
+        "raw_output": "```python\nfrom typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n    # Sort the list to make finding close elements easier\n    sorted_numbers = sorted(numbers)\n    \n    # Iterate through the sorted list to find pairs that are within the threshold distance\n    for i in range(len(sorted_numbers) - 1):\n        if abs(sorted_numbers[i] - sorted_numbers[i + 1]) < threshold:\n            return True\n    \n    return False\n```",
+        "extracted_code": "from typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n    # Sort the list to make finding close elements easier\n    sorted_numbers = sorted(numbers)\n    \n    # Iterate through the sorted list to find pairs that are within the threshold distance\n    for i in range(len(sorted_numbers) - 1):\n        if abs(sorted_numbers[i] - sorted_numbers[i + 1]) < threshold:\n            return True\n    \n    return False",
+        "correct": true,
+        "error": null,
+        "wall_time": 10.283921839998584,
+        "total_prompt_tokens": 352,
+        "total_latent_steps": 10,
+        "total_output_tokens": 198,
+        "total_tokens": 560,
+        "tokens_per_sec": 54.45393388949338,
+        "peak_memory_mb": 67.5576171875,
+        "projection_overhead_ms": 913.5537250003836,
+        "injection_overhead_ms": 31.63387000131479,
+        "projection_wire_bytes": 1792,
+        "num_transfer_states": 1,
+        "projection_entropy": 9.416720422450453e-05,
+        "projection_max_prob": 0.9999939203262329,
+        "projection_logit_gap": 0.9999919533729553,
+        "hidden_state_norm": 147.4529266357422,
+        "nearest_cos_sim": 1.0000001192092896,
+        "attention_entropy": null,
+        "agents": [
+          {
+            "name": "Coder",
+            "role": "coder",
+            "prompt_tokens": 167,
+            "latent_steps": 10,
+            "projection_ms": 913.5537250003836,
+            "wire_bytes": 1792,
+            "agent_time_ms": 5438.032678001036,
+            "output": ""
+          },
+          {
+            "name": "Reviewer",
+            "role": "reviewer",
+            "prompt_tokens": 185,
+            "output_tokens": 198,
+            "agent_time_ms": 4786.4434760012955,
+            "output": "```python\nfrom typing import List\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n    # Sort the list to make finding close elements easier\n    sorted_numbers = sorted(numbers)\n    \n    # Iterate through the sorted list to find pairs that are within the threshold distance\n    for i in range(len(sorted_numbers) - 1):\n        if abs(sorted_numbers[i] - sorted_numbers[i + 1]) < threshold:\n            return True\n    \n    return False\n```"
+          }
+        ],
+        "mode": "rosetta"
+      }
+    ]
+  },
+  "text_cross_model": {
+    "summary": {
+      "accuracy": 0.0,
+      "correct": 0,
+      "total": 1,
+      "ci_95_lo": 0.0,
+      "ci_95_hi": 0.7934567085261071
+    },
+    "samples": [
+      {
+        "task_id": "HumanEval/0",
+        "prompt": "from typing import List\n\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\" Check if in given list of numbers, are any two numbers closer to each other than\n    given threshold.\n    >>> has_close_elements([1.0, 2.0, 3.0], 0.5)\n    False\n    >>> has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3)\n    True\n    \"\"\"\n",
+        "raw_output": "```python\nimport math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\"\n    Checks if any two elements in the given list are within a certain distance from each other.\n    \n    Args:\n    numbers (List[float]): A list of floating-point numbers.\n    threshold (float): The maximum allowed difference between any two numbers.\n    \n    Returns:\n    bool: True if there exists at least one pair of numbers that are within the specified distance, False otherwise.\n    \"\"\"\n    # Sort the list to make it easier to check pairs\n    sorted_numbers = sorted(numbers)\n    for i in range(len(sorted_numbers) - 1):\n        for j in range(i + 1, len(sorted_numbers)):\n            if abs(sorted_numbers[i] - sorted_numbers[j]) <= threshold:\n                return True\n    return False\n\n# Test cases\nprint(has_close_elements([1.0, 2.0, 3.0], 0.5))  # Expected: False\nprint(has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3))  # Expected: True\n```\n\nThis revised version includes comments explaining the logic behind the `has_close_elements` function, making it clear how it checks for close elements and handles edge cases like sorting the input list before checking its elements.",
+        "extracted_code": "import math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\"\n    Checks if any two elements in the given list are within a certain distance from each other.\n    \n    Args:\n    numbers (List[float]): A list of floating-point numbers.\n    threshold (float): The maximum allowed difference between any two numbers.\n    \n    Returns:\n    bool: True if there exists at least one pair of numbers that are within the specified distance, False otherwise.\n    \"\"\"\n    # Sort the list to make it easier to check pairs\n    sorted_numbers = sorted(numbers)\n    for i in range(len(sorted_numbers) - 1):\n        for j in range(i + 1, len(sorted_numbers)):\n            if abs(sorted_numbers[i] - sorted_numbers[j]) <= threshold:\n                return True\n    return False\n\n# Test cases\nprint(has_close_elements([1.0, 2.0, 3.0], 0.5))  # Expected: False\nprint(has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3))  # Expected: True",
+        "correct": false,
+        "error": "Traceback (most recent call last):\n  File \"/tmp/tmp30vv3ojb.py\", line 3, in <module>\n    def has_close_elements(numbers: List[float], threshold: float) -> bool:\n                                    ^^^^\nNameError: name 'List' is not defined. Did you mean: 'list'?",
+        "wall_time": 6.876124698999774,
+        "total_prompt_tokens": 420,
+        "total_output_tokens": 336,
+        "total_tokens": 756,
+        "total_context_tokens": 42,
+        "tokens_per_sec": 109.9456500708852,
+        "peak_memory_mb": 20.85205078125,
+        "agents": [
+          {
+            "name": "Coder",
+            "role": "coder",
+            "model": "model_a",
+            "prompt_tokens": 167,
+            "output_tokens": 42,
+            "context_tokens": 0,
+            "agent_time_ms": 1027.3084960008418,
+            "output": "numbers.sort()\nfor i in range(len(numbers)):\n    for j in range(i + 1, len(numbers)):\n        if abs(numbers[i] - numbers[j]) < threshold:\n            return True\nreturn False"
+          },
+          {
+            "name": "Reviewer",
+            "role": "reviewer",
+            "model": "model_b",
+            "prompt_tokens": 253,
+            "output_tokens": 294,
+            "context_tokens": 42,
+            "agent_time_ms": 5848.796800000855,
+            "output": "```python\nimport math\n\ndef has_close_elements(numbers: List[float], threshold: float) -> bool:\n    \"\"\"\n    Checks if any two elements in the given list are within a certain distance from each other.\n    \n    Args:\n    numbers (List[float]): A list of floating-point numbers.\n    threshold (float): The maximum allowed difference between any two numbers.\n    \n    Returns:\n    bool: True if there exists at least one pair of numbers that are within the specified distance, False otherwise.\n    \"\"\"\n    # Sort the list to make it easier to check pairs\n    sorted_numbers = sorted(numbers)\n    for i in range(len(sorted_numbers) - 1):\n        for j in range(i + 1, len(sorted_numbers)):\n            if abs(sorted_numbers[i] - sorted_numbers[j]) <= threshold:\n                return True\n    return False\n\n# Test cases\nprint(has_close_elements([1.0, 2.0, 3.0], 0.5))  # Expected: False\nprint(has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3))  # Expected: True\n```\n\nThis revised version includes comments explaining the logic behind the `has_close_elements` function, making it clear how it checks for close elements and handles edge cases like sorting the input list before checking its elements."
+          }
+        ],
+        "mode": "text_cross_model"
+      }
+    ]
+  },
+  "agreement": {
+    "total_samples": 1,
+    "all_correct": 0,
+    "all_wrong": 0,
+    "partial_agreement": 1,
+    "concordance": {
+      "direct_vs_text": {
+        "both_correct": 0,
+        "both_wrong": 0,
+        "direct_only": 0,
+        "text_only": 1,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "direct_vs_latent": {
+        "both_correct": 0,
+        "both_wrong": 1,
+        "direct_only": 0,
+        "latent_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "direct_vs_rosetta": {
+        "both_correct": 0,
+        "both_wrong": 0,
+        "direct_only": 0,
+        "rosetta_only": 1,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "direct_vs_text_cross_model": {
+        "both_correct": 0,
+        "both_wrong": 1,
+        "direct_only": 0,
+        "text_cross_model_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "text_vs_latent": {
+        "both_correct": 0,
+        "both_wrong": 0,
+        "text_only": 1,
+        "latent_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "text_vs_rosetta": {
+        "both_correct": 1,
+        "both_wrong": 0,
+        "text_only": 0,
+        "rosetta_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "text_vs_text_cross_model": {
+        "both_correct": 0,
+        "both_wrong": 0,
+        "text_only": 1,
+        "text_cross_model_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "latent_vs_rosetta": {
+        "both_correct": 0,
+        "both_wrong": 0,
+        "latent_only": 0,
+        "rosetta_only": 1,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "latent_vs_text_cross_model": {
+        "both_correct": 0,
+        "both_wrong": 1,
+        "latent_only": 0,
+        "text_cross_model_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      },
+      "rosetta_vs_text_cross_model": {
+        "both_correct": 0,
+        "both_wrong": 0,
+        "rosetta_only": 1,
+        "text_cross_model_only": 0,
+        "chi2": 0.0,
+        "p_value": 1.0,
+        "significant": false
+      }
+    },
+    "latent_unique_fails": [
+      0
+    ],
+    "latent_unique_wins": [],
+    "per_sample": [
+      {
+        "index": 0,
+        "question_prefix": "",
+        "correct_by_mode": {
+          "direct": false,
+          "text": true,
+          "latent": false,
+          "rosetta": true,
+          "text_cross_model": false
+        },
+        "agreement": "partial"
+      }
+    ]
+  }
+}
