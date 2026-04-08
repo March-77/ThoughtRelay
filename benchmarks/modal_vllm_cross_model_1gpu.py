@@ -1,4 +1,4 @@
-"""Modal test: Cross-model rosetta via vLLM (single GPU, sequential).
+"""Modal 测试: Cross-model rosetta via vLLM (single GPU, sequential).
 
 Agent A (Qwen 7B) thinks + projects → save to store → delete engine.
 Agent B (Llama 3B) loads projected embedding → generates.

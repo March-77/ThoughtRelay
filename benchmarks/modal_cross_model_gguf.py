@@ -1,4 +1,4 @@
-"""Modal benchmark: cross-model rosetta on GGUF models via LlamaCppConnector.
+"""Modal 基准测试: cross-model rosetta on GGUF models via LlamaCppConnector.
 
 Downloads two GGUF models from HuggingFace Hub and runs cross-model
 rosetta (Qwen 7B → Llama 3B and reverse) on GSM8K problems. Validates
@@ -26,7 +26,7 @@ image = (
         "jinja2>=3.0",
     )
     .run_commands(
-        # Install CUDA wheel, using torch's bundled CUDA runtime for linking
+        # 安装 CUDA wheel，使用 torch's bundled CUDA runtime for linking
         'TORCH_LIB=$(python3 -c "import torch; print(torch.__path__[0])")/lib && '
         'LD_LIBRARY_PATH="$TORCH_LIB:$LD_LIBRARY_PATH" '
         'pip install llama-cpp-python>=0.3 '
@@ -61,7 +61,7 @@ def run_benchmark(n: int = 10):
     import re
     import time
 
-    # Preload CUDA runtime from torch before llama_cpp imports
+    # 在 llama_cpp 导入之前预加载 torch 的 CUDA 运行时
     import torch
     import ctypes
     torch_lib = os.path.join(torch.__path__[0], "lib")
@@ -89,11 +89,11 @@ def run_benchmark(n: int = 10):
         print(f"  -> {path}")
 
     # ==============================================================
-    # Load connectors (one at a time to manage VRAM)
+    # 加载 connector（逐个加载以管理显存）
     # ==============================================================
     from thoughtrelay.connectors.llamacpp import LlamaCppConnector
 
-    # Load GSM8K
+    # 加载 GSM8K
     ds = load_dataset("openai/gsm8k", "main", split="test")
     num_pat = re.compile(r"-?\d[\d,]*")
 
@@ -110,7 +110,7 @@ def run_benchmark(n: int = 10):
     results = {}
 
     # ==============================================================
-    # Test 1: Same-model baselines (Qwen 7B)
+    # 测试 1：同模型基线（Qwen 7B）
     # ==============================================================
     print(f"\n{'='*60}")
     print(f"TEST 1: Qwen 7B same-model latent + text (n={n})")
@@ -155,7 +155,7 @@ def run_benchmark(n: int = 10):
     print(f"  Qwen 7B: latent={latent_correct}/{n}, text={text_correct}/{n}")
 
     # ==============================================================
-    # Test 2: Cross-model Qwen 7B → Llama 3B (forward rosetta)
+    # 测试 2：跨模型 Qwen 7B → Llama 3B（正向 rosetta）
     # ==============================================================
     print(f"\n{'='*60}")
     print(f"TEST 2: Cross-model Qwen 7B → Llama 3B (n={n})")
@@ -190,7 +190,7 @@ def run_benchmark(n: int = 10):
     print(f"  Qwen 7B → Llama 3B: {rosetta_fwd_correct}/{n} = {rosetta_fwd_correct/n*100:.0f}%")
 
     # ==============================================================
-    # Test 3: Cross-model Llama 3B → Qwen 7B (reverse rosetta)
+    # 测试 3：跨模型 Llama 3B → Qwen 7B（反向 rosetta）
     # ==============================================================
     print(f"\n{'='*60}")
     print(f"TEST 3: Cross-model Llama 3B → Qwen 7B (n={n})")
@@ -221,7 +221,7 @@ def run_benchmark(n: int = 10):
     print(f"  Llama 3B → Qwen 7B: {rosetta_rev_correct}/{n} = {rosetta_rev_correct/n*100:.0f}%")
 
     # ==============================================================
-    # Test 4: Llama 3B same-model baseline
+    # 测试 4：Llama 3B 同模型基线
     # ==============================================================
     print(f"\n{'='*60}")
     print(f"TEST 4: Llama 3B same-model text baseline (n={n})")

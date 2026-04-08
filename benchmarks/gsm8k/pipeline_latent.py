@@ -1,4 +1,4 @@
-"""Latent-mode pipeline: agents communicate via KV-cache transferred through THOUGHTRELAY codec."""
+"""Latent 模式管道: Agent 通过 THOUGHTRELAY 编解码器传输的 KV-cache 进行通信。"""
 
 import time
 import uuid
@@ -17,7 +17,7 @@ from .evaluate import extract_gold, extract_gsm8k_answer
 
 
 def _slice_tensor(tensor: torch.Tensor, tokens_to_keep: int) -> torch.Tensor:
-    """Slice a KV tensor to keep only the last `tokens_to_keep` positions."""
+    """切片 KV 张量，仅保留最后 `tokens_to_keep` 个位置。"""
     if tokens_to_keep <= 0:
         return tensor[..., 0:0, :].contiguous()
     keep = min(tokens_to_keep, tensor.shape[-2])
@@ -44,7 +44,7 @@ def _truncate_past(past_kv: Any, tokens_to_keep: int) -> Any:
             return new_cache
     except ImportError:
         pass
-    # Legacy tuple-of-tuples format
+    # 旧版元组嵌套格式
     trimmed_layers = []
     for layer in past_kv:
         if isinstance(layer, tuple):
@@ -57,7 +57,7 @@ def _truncate_past(past_kv: Any, tokens_to_keep: int) -> Any:
 
 
 def _get_past_length(past_kv: Any) -> int:
-    """Get sequence length from past_key_values (DynamicCache or legacy tuple)."""
+    """从 past_key_values 获取序列长度（DynamicCache 或旧版元组格式）。"""
     if past_kv is None:
         return 0
     try:
@@ -131,7 +131,7 @@ def run_latent_pipeline(
     for idx, agent in enumerate(AGENTS):
         next_agent = AGENTS[idx + 1] if idx + 1 < len(AGENTS) else None
 
-        # Build and tokenize prompt
+        # 构建并分词 prompt
         messages = build_latent_prompt(agent.role, question)
         prompt_text = render_prompt(tokenizer, messages)
         input_ids, attention_mask = tokenize_prompt(tokenizer, prompt_text, device)
@@ -172,7 +172,7 @@ def run_latent_pipeline(
             wire_size = len(wire_bytes)
             total_wire_bytes += wire_size
 
-            # Decode on "receiving" side
+            # 在"接收"方解码
             thoughtrelay_msg = thoughtrelay_decode(wire_bytes)
             legacy_kv, _ = deserialize_kv_cache(thoughtrelay_msg.payload, device=device)
             past_kv = legacy_to_dynamic_cache(legacy_kv)
@@ -293,7 +293,7 @@ def run_latent_benchmark(
     kv_mode: str = "full",
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run latent-mode pipeline on a list of GSM8K samples."""
+    """在 GSM8K 样本列表上运行 latent 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

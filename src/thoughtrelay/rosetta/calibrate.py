@@ -1,7 +1,7 @@
-"""Build a Rosetta Stone projection map between two models.
+"""在两个模型之间构建 Rosetta Stone projection 映射。
 
-Detects vocabulary compatibility (shared tokenizer or BPE overlap)
-and returns an THOUGHTRELAYMap for zero-shot cross-model projection.
+检测词汇表兼容性（共享 tokenizer 或 BPE 重叠），
+并返回一个 THOUGHTRELAYMap 用于零样本跨模型 projection。
 """
 
 import logging
@@ -17,11 +17,11 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class THOUGHTRELAYMap:
-    """A vocabulary-mediated projection map between two models.
+    """两个模型之间的 vocab-mediated projection 映射。
 
-    The ``w_map`` field holds different data depending on the method:
-      - VOCAB_MEDIATED: target model's input embedding weights [vocab_size, D_tgt].
-      - VOCAB_OVERLAP: target embeddings for shared tokens [N_shared, D_tgt].
+    ``w_map`` 字段根据方法不同保存不同的数据：
+      - VOCAB_MEDIATED：目标模型的输入嵌入权重 [vocab_size, D_tgt]。
+      - VOCAB_OVERLAP：共享 token 的目标嵌入 [N_shared, D_tgt]。
     """
 
     source_model_id: str
@@ -30,15 +30,15 @@ class THOUGHTRELAYMap:
     target_model_id: str
     target_hash: str
     target_dim: int
-    w_map: Any           # torch.Tensor — see class docstring for shape
-    bias: Optional[Any]  # torch.Tensor [D_tgt] or None
-    target_norm: Any     # torch.Tensor scalar
-    method: ProjectionMethod  # coerced from str in __post_init__
+    w_map: Any           # torch.Tensor — 形状见类 docstring
+    bias: Optional[Any]  # torch.Tensor [D_tgt] 或 None
+    target_norm: Any     # torch.Tensor 标量
+    method: ProjectionMethod  # 在 __post_init__ 中从 str 强制转换
     anchor_count: int
     validation_score: float
-    # Vocab-overlap fields (cross-family projection)
-    src_indices: Optional[Any] = None   # LongTensor [N_shared] — source token IDs
-    tgt_indices: Optional[Any] = None   # LongTensor [N_shared] — target token IDs
+    # Vocab-overlap 字段（跨族 projection）
+    src_indices: Optional[Any] = None   # LongTensor [N_shared] — 源 token ID
+    tgt_indices: Optional[Any] = None   # LongTensor [N_shared] — 目标 token ID
     overlap_count: int = 0
     overlap_ratio: float = 0.0
 
@@ -48,7 +48,7 @@ class THOUGHTRELAYMap:
 
 
 def _have_shared_vocab(source_tokenizer: Any, target_tokenizer: Any) -> bool:
-    """Check if two tokenizers share the same vocabulary."""
+    """检查两个 tokenizer 是否共享相同的词汇表。"""
     if not (hasattr(source_tokenizer, "get_vocab") and hasattr(target_tokenizer, "get_vocab")):
         return False
     src_vocab = source_tokenizer.get_vocab()
@@ -61,13 +61,13 @@ def _count_vocab_overlap(
     target_tokenizer: Any,
     min_overlap: int = 100,
 ) -> int:
-    """Count shared tokens between two tokenizers (lightweight, no torch).
+    """计算两个 tokenizer 之间的共享 token 数量（轻量级，无需 torch）。
 
-    Used by the handshake to quickly decide if vocab overlap is viable
-    without importing torch or building tensors.
+    用于握手阶段快速判断 vocab overlap 是否可行，
+    无需导入 torch 或构建张量。
 
-    Returns:
-        Number of shared tokens, or 0 if below min_overlap.
+    返回:
+        共享 token 数量，若低于 min_overlap 则返回 0。
     """
     if not (hasattr(source_tokenizer, "get_vocab") and hasattr(target_tokenizer, "get_vocab")):
         return 0
@@ -80,10 +80,10 @@ def _compute_vocab_overlap(
     target_tokenizer: Any,
     min_overlap: int = 100,
 ) -> Any:
-    """Find tokens shared between two tokenizers.
+    """查找两个 tokenizer 之间的共享 token。
 
-    Returns (src_indices, tgt_indices, shared_tokens) sorted by token string,
-    or None if overlap count is below min_overlap.
+    返回按 token 字符串排序的 (src_indices, tgt_indices, shared_tokens)，
+    若重叠数量低于 min_overlap 则返回 None。
     """
     import numpy as np
 
@@ -105,7 +105,7 @@ def _compute_vocab_overlap(
 
 
 def _auto_save_map(thoughtrelay_map: THOUGHTRELAYMap) -> None:
-    """Save an THOUGHTRELAYMap to the registry, logging failures as warnings."""
+    """将 THOUGHTRELAYMap 保存到注册表，失败时记录为警告。"""
     from .registry import save_map
     try:
         save_map(thoughtrelay_map)
@@ -125,31 +125,31 @@ def calibrate(
     device: Optional[str] = None,
     auto_save: bool = True,
 ) -> THOUGHTRELAYMap:
-    """Build a projection map between two models.
+    """在两个模型之间构建 projection 映射。
 
-    Detects vocabulary compatibility and returns an THOUGHTRELAYMap for zero-shot
-    cross-model projection. Supports two methods:
+    检测词汇表兼容性，并返回一个 THOUGHTRELAYMap 用于零样本
+    跨模型 projection。支持两种方法：
 
-    - **vocab_mediated**: When both tokenizers share the same vocabulary
-      (same-family models, e.g. Qwen 7B → Qwen 1.5B).
-    - **vocab_overlap**: When tokenizers share >=100 BPE tokens
-      (cross-family models, e.g. Qwen → Llama, ~85% overlap).
+    - **vocab_mediated**：当两个 tokenizer 共享相同词汇表时
+      （同族模型，例如 Qwen 7B → Qwen 1.5B）。
+    - **vocab_overlap**：当 tokenizer 共享 >=100 个 BPE token 时
+      （跨族模型，例如 Qwen → Llama，约 85% 重叠）。
 
-    Args:
-        source_model: Source HuggingFace model.
-        target_model: Target HuggingFace model.
-        source_tokenizer: Source model's tokenizer.
-        target_tokenizer: Target model's tokenizer.
-        device: Device for computation. Defaults to source model's device.
-        auto_save: If True, automatically save the THOUGHTRELAYMap to the registry
-            (~/.thoughtrelay/maps/) so subsequent handshakes can discover it. Default True.
+    参数:
+        source_model: 源 HuggingFace 模型。
+        target_model: 目标 HuggingFace 模型。
+        source_tokenizer: 源模型的 tokenizer。
+        target_tokenizer: 目标模型的 tokenizer。
+        device: 计算设备。默认使用源模型的设备。
+        auto_save: 若为 True，自动将 THOUGHTRELAYMap 保存到注册表
+            (~/.thoughtrelay/maps/) 以便后续握手可以发现它。默认为 True。
 
-    Returns:
-        THOUGHTRELAYMap with the vocabulary-mediated or vocab-overlap projection.
+    返回:
+        包含 vocab-mediated 或 vocab-overlap projection 的 THOUGHTRELAYMap。
 
-    Raises:
-        ValueError: If models have no compatible projection path (no shared
-            tokenizer and <100 overlapping BPE tokens).
+    异常:
+        ValueError: 若模型之间没有兼容的 projection 路径
+            （没有共享 tokenizer 且重叠 BPE token 不足 100 个）。
     """
     torch = _require_torch()
     from ..handshake import compute_model_hash, extract_model_identity
@@ -158,17 +158,17 @@ def calibrate(
     if device is None:
         device = str(next(source_model.parameters()).device)
 
-    # Extract identities
+    # 提取身份信息
     src_identity = extract_model_identity(source_model)
     tgt_identity = extract_model_identity(target_model)
     src_hash = compute_model_hash(source_model.config.to_dict())
     tgt_hash = compute_model_hash(target_model.config.to_dict())
 
-    # Check for shared vocabulary → instant vocab-mediated projection
+    # 检查共享词汇表 → 即时的 vocab-mediated projection
     shared_vocab = _have_shared_vocab(source_tokenizer, target_tokenizer)
 
     if not shared_vocab:
-        # Check for partial vocabulary overlap → vocab-overlap projection
+        # 检查部分词汇表重叠 → vocab-overlap projection
         overlap_result = _compute_vocab_overlap(source_tokenizer, target_tokenizer)
         if overlap_result is None:
             raise ValueError(
@@ -182,7 +182,7 @@ def calibrate(
         tgt_vocab_size = len(target_tokenizer.get_vocab())
         overlap_ratio = len(shared_tokens) / min(src_vocab_size, tgt_vocab_size)
 
-        # Pre-index target embeddings for shared tokens
+        # 预索引共享 token 的目标嵌入
         tgt_input_embeds = target_model.get_input_embeddings()
         if tgt_input_embeds is None or not hasattr(tgt_input_embeds, "weight"):
             raise RealignmentError(
@@ -228,7 +228,7 @@ def calibrate(
             _auto_save_map(thoughtrelay_map)
         return thoughtrelay_map
 
-    # Shared vocabulary → vocab-mediated projection
+    # 共享词汇表 → vocab-mediated projection
     tgt_input_embeds = target_model.get_input_embeddings()
     if tgt_input_embeds is None or not hasattr(tgt_input_embeds, "weight"):
         raise RealignmentError(
@@ -273,25 +273,25 @@ def calibrate_from_weights(
     target_tokenizer: Any,
     auto_save: bool = True,
 ) -> THOUGHTRELAYMap:
-    """Create an THOUGHTRELAYMap from raw weight tensors without full model loading.
+    """从原始权重张量创建 THOUGHTRELAYMap，无需完整加载模型。
 
-    Used by the vLLM model plugin where source model weights are already
-    loaded in the engine and target model embed weights are loaded separately
-    from safetensors. Supports vocab-mediated (same tokenizer) and
-    vocab-overlap (different tokenizers with shared tokens) methods.
+    用于 vLLM 模型插件，源模型权重已在引擎中加载，
+    目标模型嵌入权重从 safetensors 单独加载。
+    支持 vocab-mediated（相同 tokenizer）和
+    vocab-overlap（不同 tokenizer 但有共享 token）方法。
 
-    Args:
-        source_model_id: Source model HuggingFace ID.
-        source_config_dict: Source model config as dict.
-        target_model_id: Target model HuggingFace ID.
-        target_config_dict: Target model config as dict.
-        target_embed_weight: Target model's embed_tokens weight [vocab, D_tgt].
-        source_tokenizer: Source model's tokenizer.
-        target_tokenizer: Target model's tokenizer.
-        auto_save: If True, save the THOUGHTRELAYMap to the registry.
+    参数:
+        source_model_id: 源模型 HuggingFace ID。
+        source_config_dict: 源模型配置字典。
+        target_model_id: 目标模型 HuggingFace ID。
+        target_config_dict: 目标模型配置字典。
+        target_embed_weight: 目标模型的 embed_tokens 权重 [vocab, D_tgt]。
+        source_tokenizer: 源模型的 tokenizer。
+        target_tokenizer: 目标模型的 tokenizer。
+        auto_save: 若为 True，将 THOUGHTRELAYMap 保存到注册表。
 
-    Returns:
-        THOUGHTRELAYMap for cross-model projection.
+    返回:
+        用于跨模型 projection 的 THOUGHTRELAYMap。
     """
     torch = _require_torch()
     from ..handshake import compute_model_hash
@@ -308,7 +308,7 @@ def calibrate_from_weights(
             "Config dicts must contain 'hidden_size' or 'n_embd'."
         )
 
-    # Compute target norm directly from embed weights
+    # 直接从嵌入权重计算 target norm
     embed_f32 = target_embed_weight.detach().to(dtype=torch.float32)
     target_norm = embed_f32.norm(dim=1).mean().detach()
 
@@ -318,7 +318,7 @@ def calibrate_from_weights(
             "Check target_embed_weight for NaN or all-zero rows."
         )
 
-    # Determine projection method from tokenizer compatibility
+    # 根据 tokenizer 兼容性确定 projection 方法
     shared_vocab = _have_shared_vocab(source_tokenizer, target_tokenizer)
 
     if shared_vocab:

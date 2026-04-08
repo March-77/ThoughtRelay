@@ -1,10 +1,10 @@
-"""THOUGHTRELAY connector for Ollama-managed GGUF models.
+"""THOUGHTRELAY 用于 Ollama 管理的 GGUF 模型的连接器。
 
-Resolves Ollama model names (e.g., ``"qwen2.5:7b"``) to GGUF blob
-paths on disk, auto-unloads the model from the Ollama server to free
-VRAM, then delegates all inference to :class:`LlamaCppConnector`.
+将 Ollama 模型名称（例如 ``"qwen2.5:7b"``）解析为磁盘上的
+GGUF blob 路径，自动从 Ollama 服务器卸载模型以释放显存，
+然后将所有推理委托给 :class:`LlamaCppConnector`。
 
-Usage::
+用法::
 
     from thoughtrelay.connectors.ollama import OllamaConnector
 
@@ -12,7 +12,7 @@ Usage::
     context = connector.think("Analyze this problem", steps=10)
     answer = connector.generate("Solve step by step", context=context)
 
-Cross-model::
+跨模型::
 
     researcher = OllamaConnector.from_ollama("qwen2.5:7b")
     solver = OllamaConnector.from_ollama("llama3.2:3b")
@@ -20,7 +20,7 @@ Cross-model::
     answer = solver.generate("Solve it", context=context,
                              source=researcher, cross_model=True)
 
-Requires: ``pip install thoughtrelay[ollama]`` (same deps as ``thoughtrelay[llamacpp]``)
+需要: ``pip install thoughtrelay[ollama]``（与 ``thoughtrelay[llamacpp]`` 相同依赖）
 """
 
 import json
@@ -35,21 +35,21 @@ from .llamacpp import LlamaCppConnector
 
 logger = logging.getLogger(__name__)
 
-# Default Ollama registry and namespace for short model names
+# 短模型名称的默认 Ollama 注册中心和命名空间
 _DEFAULT_REGISTRY = "registry.ollama.ai"
 _DEFAULT_NAMESPACE = "library"
 
-# GGUF model layer media type in Ollama manifests
+# Ollama manifest 中的 GGUF 模型层媒体类型
 _MODEL_MEDIA_TYPE = "application/vnd.ollama.image.model"
 
 
 # ---------------------------------------------------------------------------
-# Ollama model name → GGUF path resolution
+# Ollama 模型名称 → GGUF 路径解析
 # ---------------------------------------------------------------------------
 
 
 def _get_models_dir() -> Path:
-    """Return the Ollama models directory."""
+    """返回 Ollama 模型目录。"""
     env = os.environ.get("OLLAMA_MODELS")
     if env:
         return Path(env)
@@ -57,22 +57,21 @@ def _get_models_dir() -> Path:
 
 
 def resolve_ollama_model(model_name: str) -> str:
-    """Resolve an Ollama model name to a GGUF blob path on disk.
+    """将 Ollama 模型名称解析为磁盘上的 GGUF blob 路径。
 
-    Supports short names (``"qwen2.5:7b"``), bare names without a tag
-    (``"qwen2.5"`` → tag ``"latest"``), and fully-qualified names
-    (``"registry.ollama.ai/library/qwen2.5:7b"``).
+    支持短名称（``"qwen2.5:7b"``）、无标签的裸名称
+    （``"qwen2.5"`` → 标签 ``"latest"``）和完全限定名称
+    （``"registry.ollama.ai/library/qwen2.5:7b"``）。
 
-    Args:
-        model_name: Ollama model name.
+    参数:
+        model_name: Ollama 模型名称。
 
-    Returns:
-        Absolute path to the GGUF blob file.
+    返回:
+        GGUF blob 文件的绝对路径。
 
-    Raises:
-        FileNotFoundError: If the model is not downloaded or the blob
-            is missing.
-        ValueError: If the manifest doesn't contain a model layer.
+    异常:
+        FileNotFoundError: 如果模型未下载或 blob 缺失。
+        ValueError: 如果 manifest 不包含模型层。
     """
     models_dir = _get_models_dir()
     name, tag = _parse_model_name(model_name)
@@ -91,7 +90,7 @@ def resolve_ollama_model(model_name: str) -> str:
     with open(manifest_path, encoding="utf-8") as f:
         manifest = json.load(f)
 
-    # Find the GGUF model layer
+    # 查找 GGUF 模型层
     digest = None
     for layer in manifest.get("layers", []):
         if layer.get("mediaType") == _MODEL_MEDIA_TYPE:
@@ -105,7 +104,7 @@ def resolve_ollama_model(model_name: str) -> str:
             f"{[layer.get('mediaType') for layer in manifest.get('layers', [])]}"
         )
 
-    # Convert digest sha256:abc... → blob path sha256-abc...
+    # 将摘要 sha256:abc... 转换为 blob 路径 sha256-abc...
     blob_name = digest.replace(":", "-")
     blob_path = models_dir / "blobs" / blob_name
 
@@ -120,14 +119,14 @@ def resolve_ollama_model(model_name: str) -> str:
 
 
 def _parse_model_name(model_name: str) -> tuple:
-    """Parse an Ollama model name into (name, tag).
+    """将 Ollama 模型名称解析为 (name, tag)。
 
-    Examples:
+    示例:
         "qwen2.5"                                      → ("qwen2.5", "latest")
         "qwen2.5:7b"                                   → ("qwen2.5", "7b")
         "registry.ollama.ai/library/qwen2.5:7b"        → ("qwen2.5", "7b")
     """
-    # Strip known registry/namespace prefix
+    # 去除已知的注册中心/命名空间前缀
     prefixes = [
         f"{_DEFAULT_REGISTRY}/{_DEFAULT_NAMESPACE}/",
         f"{_DEFAULT_NAMESPACE}/",
@@ -137,7 +136,7 @@ def _parse_model_name(model_name: str) -> tuple:
             model_name = model_name[len(prefix):]
             break
 
-    # Split name:tag
+    # 分割 name:tag
     if ":" in model_name:
         name, tag = model_name.rsplit(":", 1)
     else:
@@ -147,12 +146,12 @@ def _parse_model_name(model_name: str) -> tuple:
 
 
 # ---------------------------------------------------------------------------
-# Ollama server interaction (best-effort, all failures are non-fatal)
+# Ollama 服务器交互（尽力而为，所有失败都是非致命的）
 # ---------------------------------------------------------------------------
 
 
 def _get_ollama_host() -> str:
-    """Return the Ollama API base URL."""
+    """返回 Ollama API 基础 URL。"""
     host = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434")
     if not host.startswith(("http://", "https://")):
         host = f"http://{host}"
@@ -160,7 +159,7 @@ def _get_ollama_host() -> str:
 
 
 def is_ollama_running() -> bool:
-    """Check if the Ollama server is reachable."""
+    """检查 Ollama 服务器是否可达。"""
     try:
         url = f"{_get_ollama_host()}/api/version"
         req = Request(url, method="GET")
@@ -171,7 +170,7 @@ def is_ollama_running() -> bool:
 
 
 def is_model_loaded(model_name: str) -> bool:
-    """Check if a model is currently loaded in the Ollama server."""
+    """检查模型当前是否在 Ollama 服务器中加载。"""
     try:
         url = f"{_get_ollama_host()}/api/ps"
         req = Request(url, method="GET")
@@ -200,9 +199,9 @@ def is_model_loaded(model_name: str) -> bool:
 
 
 def unload_model(model_name: str) -> bool:
-    """Unload a model from the Ollama server to free VRAM.
+    """从 Ollama 服务器卸载模型以释放显存。
 
-    Uses the documented ``keep_alive=0`` mechanism.
+    使用文档中的 ``keep_alive=0`` 机制。
     """
     try:
         url = f"{_get_ollama_host()}/api/generate"
@@ -223,20 +222,19 @@ def unload_model(model_name: str) -> bool:
 
 
 # ---------------------------------------------------------------------------
-# Connector
+# 连接器
 # ---------------------------------------------------------------------------
 
 
 class OllamaConnector(LlamaCppConnector):
-    """THOUGHTRELAY connector for Ollama-managed GGUF models.
+    """THOUGHTRELAY 用于 Ollama 管理的 GGUF 模型的连接器。
 
-    Resolves Ollama model names (e.g., ``"qwen2.5:7b"``) to GGUF blob
-    paths on disk, auto-unloads the model from the Ollama server to
-    free VRAM, then delegates all inference to
-    :class:`LlamaCppConnector`.
+    将 Ollama 模型名称（例如 ``"qwen2.5:7b"``）解析为磁盘上的
+    GGUF blob 路径，自动从 Ollama 服务器卸载模型以释放显存，
+    然后将所有推理委托给 :class:`LlamaCppConnector`。
 
-    The auto-unload is non-destructive: Ollama will automatically
-    reload the model on the next request to its API.
+    自动卸载是非破坏性的：Ollama 会在下一次 API 请求时
+    自动重新加载模型。
     """
 
     def __init__(
@@ -251,13 +249,13 @@ class OllamaConnector(LlamaCppConnector):
         self._ollama_model_name = model_name
         self._auto_unload = auto_unload
 
-        # Step 1: Resolve Ollama name → GGUF blob path
+        # 步骤 1：将 Ollama 名称解析为 GGUF blob 路径
         gguf_path = resolve_ollama_model(model_name)
         logger.info(
             "Resolved Ollama model '%s' → %s", model_name, gguf_path,
         )
 
-        # Step 2: Auto-unload from Ollama server if running
+        # 步骤 2：如果 Ollama 服务器正在运行则自动卸载
         if auto_unload and is_ollama_running():
             if is_model_loaded(model_name):
                 logger.info(
@@ -266,7 +264,7 @@ class OllamaConnector(LlamaCppConnector):
                 )
                 unload_model(model_name)
 
-        # Step 3: Delegate to LlamaCppConnector
+        # 步骤 3：委托给 LlamaCppConnector
         super().__init__(
             model_path=gguf_path,
             n_ctx=n_ctx,
@@ -285,21 +283,21 @@ class OllamaConnector(LlamaCppConnector):
         auto_unload: bool = True,
         **kwargs: Any,
     ) -> "OllamaConnector":
-        """Load an Ollama model for latent communication.
+        """加载 Ollama 模型用于隐式通信。
 
-        Resolves the model name to a GGUF blob, optionally unloads it
-        from the Ollama server, and loads it via llama-cpp-python.
+        将模型名称解析为 GGUF blob，可选地从 Ollama 服务器卸载，
+        并通过 llama-cpp-python 加载。
 
-        Args:
-            model_name: Ollama model name (e.g., ``"qwen2.5:7b"``).
-            n_ctx: Context window size (default: 4096).
-            n_gpu_layers: Number of layers to offload to GPU (-1 = all).
-            verbose: Enable llama.cpp logging.
-            auto_unload: Unload model from Ollama server before loading
-                to avoid double memory usage (default: True).
+        参数:
+            model_name: Ollama 模型名称（例如 ``"qwen2.5:7b"``）。
+            n_ctx: 上下文窗口大小（默认: 4096）。
+            n_gpu_layers: 卸载到 GPU 的层数（-1 = 全部）。
+            verbose: 启用 llama.cpp 日志。
+            auto_unload: 加载前从 Ollama 服务器卸载模型
+                以避免双重内存使用（默认: True）。
 
-        Returns:
-            An OllamaConnector instance.
+        返回:
+            OllamaConnector 实例。
         """
         return cls(
             model_name=model_name,
@@ -320,7 +318,7 @@ class OllamaConnector(LlamaCppConnector):
         auto_unload: bool = True,
         **kwargs: Any,
     ) -> "OllamaConnector":
-        """Alias for :meth:`from_ollama` (ABC compatibility)."""
+        """:meth:`from_ollama` 的别名（ABC 兼容性）。"""
         return cls.from_ollama(
             model_name=model_name,
             n_ctx=n_ctx,
@@ -331,7 +329,7 @@ class OllamaConnector(LlamaCppConnector):
         )
 
     def get_model_identity(self):
-        """Return model identity using the Ollama name, not blob path."""
+        """使用 Ollama 名称（而非 blob 路径）返回模型身份。"""
         from ..types import ModelIdentity
         return ModelIdentity(
             model_id=self._ollama_model_name,
@@ -341,11 +339,11 @@ class OllamaConnector(LlamaCppConnector):
 
     @staticmethod
     def list_models() -> list:
-        """List Ollama models available locally.
+        """列出本地可用的 Ollama 模型。
 
-        Returns:
-            List of dicts with ``name`` and ``gguf_path`` keys, or
-            an empty list if the models directory doesn't exist.
+        返回:
+            包含 ``name`` 和 ``gguf_path`` 键的字典列表，
+            或如果模型目录不存在则返回空列表。
         """
         models_dir = _get_models_dir()
         manifests_dir = (

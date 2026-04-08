@@ -5,13 +5,13 @@ Tests THOUGHTRELAY on reading comprehension with natural 2-agent (Finder → Ans
 or 3-agent (Decomposer → Finder → Answerer) setup.
 
 Usage:
-    # Run all modes with 2 agents
+    # 运行所有模式 with 2 agents
     python benchmarks/hotpotqa/run_hotpotqa.py --mode all --max_samples 10 --verbose
 
     # Run with 3 agents
     python benchmarks/hotpotqa/run_hotpotqa.py --mode all --num_agents 3 --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/hotpotqa/run_hotpotqa.py --mode both --verbose
 """
 
@@ -19,11 +19,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -80,7 +80,7 @@ def load_dataset(max_samples: int, max_context_tokens: int) -> list:
         if len(samples) >= max_samples:
             break
 
-        # Parse context: list of (title, sentences) pairs
+        # 解析上下文：(title, sentences) 对的列表
         context = item["context"]
         paragraphs = []
         for title, sentences in zip(context["title"], context["sentences"]):
@@ -252,7 +252,7 @@ def print_hotpotqa_summary(
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run HotpotQA benchmark. Returns results dict."""
+    """运行 HotpotQA 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -390,7 +390,7 @@ def run_benchmark(config: dict) -> dict:
             import torch
             torch.cuda.empty_cache()
 
-    # Print summary
+    # 打印摘要
     from benchmarks.shared.evaluate_common import compute_agreement
 
     modes = []
@@ -403,7 +403,7 @@ def run_benchmark(config: dict) -> dict:
     if rosetta_results is not None:
         modes.append(("Rosetta", 13, rosetta_results))
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -420,7 +420,7 @@ def run_benchmark(config: dict) -> dict:
         agreement=agreement_data,
     )
 
-    # Save results
+    # 保存结果
     from benchmarks.hotpotqa.evaluate import compute_accuracy
     from benchmarks.shared.results import save_results
 

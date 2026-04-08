@@ -1,4 +1,4 @@
-"""Text-mode pipeline: 2-agent chain where Researcher passes text to Solver."""
+"""Text 模式管道: Researcher 向 Solver 传递文本的 2-Agent 链。"""
 
 import time
 from typing import Any, Dict, List
@@ -73,7 +73,7 @@ def run_text_pipeline(
         # --- Agent 2: Solver ---
         agent_t0 = time.perf_counter()
 
-        # Count context tokens being re-processed (the "communication tax")
+        # 统计被重新处理的上下文 token（ "communication tax")
         context_encoded = tokenizer(researcher_text, add_special_tokens=False)
         context_token_count = len(context_encoded["input_ids"])
         total_context_tokens += context_token_count
@@ -147,7 +147,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode pipeline on a list of GSM8K samples."""
+    """在 GSM8K 样本列表上运行 text 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

@@ -1,9 +1,9 @@
-"""HuggingFace Transformers connector for THOUGHTRELAY.
+"""THOUGHTRELAY 的 HuggingFace Transformers 连接器。
 
-Wraps a HuggingFace PreTrainedModel + tokenizer to provide the EngineConnector
-interface for latent communication.
+封装 HuggingFace PreTrainedModel + tokenizer，提供 EngineConnector
+接口用于隐式通信。
 
-Requires torch and transformers — uses lazy imports.
+需要 torch 和 transformers — 使用延迟导入。
 """
 
 import logging
@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 
 def _require_deps():
-    """Check that torch and transformers are available."""
+    """检查 torch 和 transformers 是否可用。"""
     try:
         import torch
     except ImportError:
@@ -43,7 +43,7 @@ def _require_deps():
 
 
 def _past_length(past_kv: Any) -> int:
-    """Get sequence length from past_key_values."""
+    """从 past_key_values 获取序列长度。"""
     if past_kv is None:
         return 0
     try:
@@ -60,18 +60,18 @@ def _past_length(past_kv: Any) -> int:
 
 
 def _to_messages(prompt: Union[str, List[Dict[str, str]]]) -> List[Dict[str, str]]:
-    """Normalize prompt to a list of chat message dicts."""
+    """将 prompt 标准化为聊天消息字典列表。"""
     if isinstance(prompt, str):
         return [{"role": "user", "content": prompt}]
     return prompt
 
 
 class HuggingFaceConnector(EngineConnector):
-    """Engine connector for HuggingFace Transformers models.
+    """HuggingFace Transformers 模型的引擎连接器。
 
-    Accepts either a pre-loaded model+tokenizer or loads from model_id.
+    接受预加载的 model+tokenizer 或从 model_id 加载。
 
-    Example:
+    示例:
         >>> from transformers import AutoModelForCausalLM, AutoTokenizer
         >>> model = AutoModelForCausalLM.from_pretrained("Qwen/Qwen2-0.5B")
         >>> tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen2-0.5B")
@@ -102,7 +102,7 @@ class HuggingFaceConnector(EngineConnector):
         else:
             self.device = str(next(self.model.parameters()).device)
 
-        # Ensure pad token (following LatentMAS: try eos first, then add <pad>)
+        # 确保 pad token（遵循 LatentMAS：先尝试 eos，然后添加 <pad>）
         if self.tokenizer.pad_token_id is None:
             if self.tokenizer.eos_token_id is not None:
                 self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
@@ -124,20 +124,20 @@ class HuggingFaceConnector(EngineConnector):
         dtype: Optional[Any] = None,
         **model_kwargs: Any,
     ) -> "HuggingFaceConnector":
-        """Load a model from HuggingFace Hub with auto-detected device and dtype.
+        """从 HuggingFace Hub 加载模型，自动检测设备和数据类型。
 
-        Args:
-            model_id: HuggingFace model identifier (e.g. 'Qwen/Qwen2.5-7B-Instruct').
-            device: Target device. Auto-detects: cuda > mps > cpu.
-            dtype: Torch dtype. Auto-detects: bfloat16 (cuda+bf16) > float16 (cuda) > float32.
-            **model_kwargs: Extra kwargs passed to AutoModelForCausalLM.from_pretrained().
+        参数:
+            model_id: HuggingFace 模型标识符（例如 'Qwen/Qwen2.5-7B-Instruct'）。
+            device: 目标设备。自动检测：cuda > mps > cpu。
+            dtype: Torch 数据类型。自动检测：bfloat16 (cuda+bf16) > float16 (cuda) > float32。
+            **model_kwargs: 传递给 AutoModelForCausalLM.from_pretrained() 的额外参数。
 
-        Returns:
-            Configured HuggingFaceConnector with model in eval mode.
+        返回:
+            配置好的 HuggingFaceConnector，模型处于 eval 模式。
         """
         torch, transformers = _require_deps()
 
-        # Auto-detect device
+        # 自动检测设备
         if device is None:
             if torch.cuda.is_available():
                 device = "cuda"
@@ -146,7 +146,7 @@ class HuggingFaceConnector(EngineConnector):
             else:
                 device = "cpu"
 
-        # Auto-detect dtype
+        # 自动检测数据类型
         if dtype is None:
             if device == "cuda" and torch.cuda.is_bf16_supported():
                 dtype = torch.bfloat16
@@ -155,7 +155,7 @@ class HuggingFaceConnector(EngineConnector):
             else:
                 dtype = torch.float32
 
-        # If user specified device_map in kwargs, skip explicit .to(device)
+        # 如果用户在 kwargs 中指定了 device_map，跳过显式的 .to(device)
         has_device_map = "device_map" in model_kwargs
 
         model = transformers.AutoModelForCausalLM.from_pretrained(
@@ -165,7 +165,7 @@ class HuggingFaceConnector(EngineConnector):
         tokenizer = transformers.AutoTokenizer.from_pretrained(model_id)
 
         if has_device_map:
-            # device_map handles placement; infer device from parameters
+            # device_map 处理放置；从参数推断设备
             return cls(model=model, tokenizer=tokenizer)
         return cls(model=model, tokenizer=tokenizer, device=device)
 
@@ -178,10 +178,10 @@ class HuggingFaceConnector(EngineConnector):
         attention_mask: Optional[Any] = None,
         past_key_values: Optional[Any] = None,
     ) -> Tuple[Any, Any, Any]:
-        """Run forward pass and extract hidden states + KV-cache.
+        """运行前向传播并提取隐藏状态 + KV-cache。
 
-        Returns:
-            Tuple of (last_hidden_state [B, D], all_hidden_states, past_key_values).
+        返回:
+            (last_hidden_state [B, D], all_hidden_states, past_key_values) 元组。
         """
         import torch
 
@@ -193,7 +193,7 @@ class HuggingFaceConnector(EngineConnector):
         else:
             attention_mask = attention_mask.to(self.device)
 
-        # Prepend past attention if using KV-cache
+        # 如果使用 KV-cache，在前面拼接过去的注意力
         if past_key_values is not None:
             past_len = _past_length(past_key_values)
             if past_len > 0:
@@ -226,7 +226,7 @@ class HuggingFaceConnector(EngineConnector):
         temperature: float = 0.7,
         top_p: float = 0.95,
     ) -> Tuple[List[str], Any]:
-        """Generate text from injected embeddings."""
+        """从注入的嵌入生成文本。"""
         import torch
 
         if attention_mask is None:
@@ -251,9 +251,9 @@ class HuggingFaceConnector(EngineConnector):
                 past_key_values=past_key_values,
             )
 
-        # Decode generated tokens (skip prompt tokens).
-        # model.generate() sequences contain [input_len + generated_len] —
-        # past KV-cache positions are NOT included in the output.
+        # 解码生成的 token（跳过 prompt token）。
+        # model.generate() 的序列包含 [input_len + generated_len] —
+        # 过去的 KV-cache 位置不包含在输出中。
         prompt_len = inputs_embeds.shape[1]
         texts = []
         for seq in outputs.sequences:
@@ -284,7 +284,7 @@ class HuggingFaceConnector(EngineConnector):
         return needs_realignment(self.model)
 
     def _ensure_realignment(self) -> Tuple[Any, Any]:
-        """Load or compute realignment matrix."""
+        """加载或计算对齐矩阵。"""
         if self._w_realign is None:
             self._w_realign, self._target_norm = get_or_compute_realignment(
                 self.model, self._model_hash, device=self.device
@@ -292,11 +292,11 @@ class HuggingFaceConnector(EngineConnector):
         return self._w_realign, self._target_norm
 
     def _ensure_target_norm(self) -> Any:
-        """Get target norm, computing if needed.
+        """获取目标范数，必要时进行计算。
 
-        Target norm is needed for ALL models (tied and untied) because hidden
-        states from the last transformer layer have different norms than input
-        embeddings. LatentMAS always normalizes, even without the projection.
+        目标范数对所有模型（绑定和未绑定权重）都是必需的，
+        因为最后一个 transformer 层的隐藏状态具有与输入嵌入不同的范数。
+        LatentMAS 始终进行归一化，即使没有投影。
         """
         if self._target_norm is None:
             self._target_norm = compute_target_norm(self.model, device=self.device)
@@ -310,33 +310,33 @@ class HuggingFaceConnector(EngineConnector):
         past_key_values: Optional[Any] = None,
         collect_hidden_states: bool = False,
     ) -> Any:
-        """Run the LatentMAS latent generation loop.
+        """运行 LatentMAS 隐式生成循环。
 
-        Performs `latent_steps` forward passes, each time:
-        1. Extract hidden state from last token
-        2. Apply realignment projection (untied models) or just normalize (tied models)
-        3. Feed aligned hidden state as inputs_embeds for next step
-        4. Accumulate KV-cache
+        执行 `latent_steps` 次前向传播，每次：
+        1. 从最后一个 token 提取隐藏状态
+        2. 应用对齐投影（未绑定权重模型）或仅归一化（绑定权重模型）
+        3. 将对齐后的隐藏状态作为下一步的 inputs_embeds 输入
+        4. 累积 KV-cache
 
-        Normalization to target_norm is ALWAYS applied, even for tied-weight
-        models. This matches LatentMAS behavior: hidden states from the last
-        transformer layer have different norms than input embeddings, and
-        injecting un-normalized vectors gives the model out-of-distribution inputs.
+        对 target_norm 的归一化**始终**应用，即使对于绑定权重的模型。
+        这匹配 LatentMAS 的行为：最后一个 transformer 层的隐藏状态
+        具有与输入嵌入不同的范数，注入未归一化的向量会给模型带来
+        分布外的输入。
 
-        Ported from LatentMAS models.py:276-350.
+        移植自 LatentMAS models.py:276-350。
 
-        Args:
-            input_ids: Token IDs [batch, seq_len].
-            latent_steps: Number of latent thinking steps.
-            attention_mask: Optional attention mask.
-            past_key_values: Optional prior KV-cache.
-            collect_hidden_states: If True, collect raw hidden states (before
-                realignment) at each step and return them alongside the KV-cache.
+        参数:
+            input_ids: Token ID [batch, seq_len]。
+            latent_steps: 隐式思考步数。
+            attention_mask: 可选的注意力掩码。
+            past_key_values: 可选的先前 KV-cache。
+            collect_hidden_states: 如果为 True，在每一步收集原始隐藏状态
+                （对齐之前）并与 KV-cache 一起返回。
 
-        Returns:
-            If collect_hidden_states is False: updated past_key_values.
-            If collect_hidden_states is True: tuple of (past_key_values,
-                hidden_states tensor of shape [1 + latent_steps, D]).
+        返回:
+            如果 collect_hidden_states 为 False：更新后的 past_key_values。
+            如果 collect_hidden_states 为 True：(past_key_values,
+                形状为 [1 + latent_steps, D] 的隐藏状态张量) 元组。
         """
         import torch
 
@@ -348,7 +348,7 @@ class HuggingFaceConnector(EngineConnector):
         else:
             attention_mask = attention_mask.to(self.device)
 
-        # Prepend past attention
+        # 在前面拼接过去的注意力
         if past_key_values is not None:
             past_len = _past_length(past_key_values)
             if past_len > 0:
@@ -359,7 +359,7 @@ class HuggingFaceConnector(EngineConnector):
                 )
                 attention_mask = torch.cat([past_mask, attention_mask], dim=-1)
 
-        # Initial forward pass
+        # 初始前向传播
         with torch.no_grad():
             outputs = self.model(
                 input_ids=input_ids.to(self.device),
@@ -377,37 +377,37 @@ class HuggingFaceConnector(EngineConnector):
         if collect_hidden_states:
             collected_hidden.append(last_hidden.clone())
 
-        # Determine realignment strategy
+        # 确定对齐策略
         do_realign = self.needs_realignment()
         if do_realign:
             w_realign, target_norm = self._ensure_realignment()
             embed_weight = None
         else:
-            # Tied models: project hidden → logits → softmax → soft embedding.
-            # Simple normalization doesn't work because hidden state directions
-            # have very low cosine similarity (~0.24) to embedding vectors.
+            # 绑定权重模型：将 hidden → logits → softmax → soft embedding 投影。
+            # 简单归一化不起作用，因为隐藏状态方向
+            # 与嵌入向量的余弦相似度非常低（约 0.24）。
             target_norm = None
             embed_weight = self.model.get_input_embeddings().weight
 
-        # Latent loop
+        # 隐式循环
         import numpy as np
 
         for step in range(latent_steps):
             if do_realign:
                 latent_np = apply_realignment(last_hidden, w_realign, target_norm)
             else:
-                # Tied models: project through vocabulary to get valid embedding
+                # 绑定权重模型：通过词表投影获取有效的嵌入
                 latent_np = project_to_embedding_space(
                     last_hidden, embed_weight, temperature=1.0
                 )
 
-            # Convert numpy projection result back to torch for model forward
+            # 将 numpy 投影结果转换回 torch 用于模型前向传播
             latent_vec = torch.from_numpy(
                 np.ascontiguousarray(latent_np)
             ).to(device=self.device, dtype=self.model.dtype)
             latent_embed = latent_vec.unsqueeze(1)  # [B, 1, D]
 
-            # Build attention mask for this step
+            # 为此步骤构建注意力掩码
             past_len = _past_length(past)
             latent_mask = torch.ones(
                 (latent_embed.shape[0], past_len + 1),
@@ -431,7 +431,7 @@ class HuggingFaceConnector(EngineConnector):
             if collect_hidden_states:
                 collected_hidden.append(last_hidden.clone())
 
-            # Early exit on NaN — continuing would only accumulate garbage KV entries
+            # 遇到 NaN 时提前退出 — 继续执行只会累积无用的 KV 条目
             if torch.isnan(last_hidden).any():
                 logger.warning(
                     "NaN in hidden state at latent step %d/%d — stopping early",
@@ -440,13 +440,13 @@ class HuggingFaceConnector(EngineConnector):
                 break
 
         if collect_hidden_states:
-            # Each element is [B, D] where B=1 in practice.
-            # cat along dim=0 gives [1 + latent_steps, D] for B=1.
+            # 每个元素是 [B, D]，实践中 B=1。
+            # 沿 dim=0 拼接得到 [1 + latent_steps, D]（当 B=1 时）。
             return past, torch.cat(collected_hidden, dim=0)
 
         return past
 
-    # --- High-level API ---
+    # --- 高层 API ---
 
     @property
     def can_think(self) -> bool:
@@ -459,20 +459,20 @@ class HuggingFaceConnector(EngineConnector):
         context: Optional[THOUGHTRELAYContext] = None,
         _diagnostics: Optional[Any] = None,
     ) -> THOUGHTRELAYContext:
-        """Generate latent context via thinking steps.
+        """通过思考步骤生成隐式上下文。
 
-        Args:
-            prompt: A string (wrapped as user message) or list of chat messages.
-            steps: Number of latent thinking steps (must be >= 1).
-            context: Optional THOUGHTRELAYContext from a prior think() to continue from.
-            _diagnostics: Internal. Pre-created TransferDiagnostics to populate.
+        参数:
+            prompt: 字符串（包装为用户消息）或聊天消息列表。
+            steps: 隐式思考步数（必须 >= 1）。
+            context: 可选的先前 think() 产生的 THOUGHTRELAYContext，用于继续。
+            _diagnostics: 内部使用。预创建的 TransferDiagnostics 用于填充。
 
-        Returns:
-            THOUGHTRELAYContext with accumulated KV-cache.
+        返回:
+            包含累积 KV-cache 的 THOUGHTRELAYContext。
 
-        Raises:
-            ValueError: If steps < 1.
-            IncompatibleModelsError: If context is from a different model.
+        异常:
+            ValueError: 如果 steps < 1。
+            IncompatibleModelsError: 如果 context 来自不同的模型。
         """
         if steps < 1:
             raise ValueError(f"steps must be >= 1, got {steps}")
@@ -501,7 +501,7 @@ class HuggingFaceConnector(EngineConnector):
         )
         last_hidden = hidden_states[-1].unsqueeze(0)  # [1, D]
 
-        # Always-on: check for NaN/Inf in hidden states
+        # 始终开启：检查隐藏状态中的 NaN/Inf
         import warnings as _warnings
         import torch
         has_nan = bool(torch.isnan(hidden_states).any())
@@ -525,7 +525,7 @@ class HuggingFaceConnector(EngineConnector):
             _diagnostics.transfer_mode = "latent"
             _diagnostics.prompt_tokens = input_ids.shape[-1]
 
-        # Norm trajectory (when diagnostics are being collected)
+        # 范数轨迹（收集诊断信息时）
         if _diagnostics is not None:
             norms = [float(hidden_states[i].norm()) for i in range(hidden_states.shape[0])]
             _diagnostics.norm_trajectory = norms
@@ -553,33 +553,32 @@ class HuggingFaceConnector(EngineConnector):
         do_sample: bool = True,
         _diagnostics: Optional[Any] = None,
     ) -> str:
-        """Generate text, optionally conditioned on latent context from think().
+        """生成文本，可选地以 think() 产生的隐式上下文为条件。
 
-        Args:
-            prompt: A string (wrapped as user message) or list of chat messages.
-            context: Optional THOUGHTRELAYContext to condition generation on.
-            source: Optional source HuggingFaceConnector for cross-model projection.
-                When provided and context is from a different model, automatically
-                handles calibration, projection, and KV-cache priming.
-                Requires ``cross_model=True``.
-            cross_model: Must be True to enable cross-model projection.
-                Cross-model (Rosetta Stone) is experimental. Default False.
-            max_new_tokens: Maximum tokens to generate.
-            temperature: Sampling temperature.
-            top_p: Nucleus sampling threshold.
-            do_sample: Whether to use sampling (True) or greedy decoding (False).
-            _diagnostics: Internal. Pre-created TransferDiagnostics to populate.
+        参数:
+            prompt: 字符串（包装为用户消息）或聊天消息列表。
+            context: 可选的 THOUGHTRELAYContext，用于条件生成。
+            source: 可选的源 HuggingFaceConnector，用于跨模型投影。
+                当提供且 context 来自不同模型时，自动处理校准、
+                投影和 KV-cache 预填充。需要 ``cross_model=True``。
+            cross_model: 必须为 True 以启用跨模型投影。
+                跨模型 (Rosetta Stone) 是实验性的。默认 False。
+            max_new_tokens: 最大生成 token 数。
+            temperature: 采样温度。
+            top_p: 核采样阈值。
+            do_sample: 是否使用采样 (True) 或贪心解码 (False)。
+            _diagnostics: 内部使用。预创建的 TransferDiagnostics 用于填充。
 
-        Returns:
-            Generated text string.
+        返回:
+            生成的文本字符串。
 
-        Raises:
-            IncompatibleModelsError: If context is from a different model
-                and no source connector is provided.
+        异常:
+            IncompatibleModelsError: 如果 context 来自不同的模型
+                且未提供源连接器。
         """
         import torch
 
-        # Cross-model: auto-project when source connector is provided
+        # 跨模型：提供源连接器时自动投影
         if (
             source is not None
             and context is not None
@@ -609,9 +608,9 @@ class HuggingFaceConnector(EngineConnector):
 
         past_kv = None
 
-        # prompt_len must be computed BEFORE extending attention_mask with
-        # past KV-cache entries.  model.generate() returns sequences shaped
-        # [input_ids_len + generated_len] — past positions are NOT included.
+        # prompt_len 必须在用过去的 KV-cache 条目扩展 attention_mask 之前计算。
+        # model.generate() 返回形状为 [input_ids_len + generated_len] 的序列 —
+        # 过去的位置不包含在内。
         prompt_len = attention_mask.sum(dim=1).tolist()[0]
 
         if context is not None:
@@ -624,8 +623,8 @@ class HuggingFaceConnector(EngineConnector):
             past_kv = context.past_key_values
             past_len = _past_length(past_kv)
 
-            # cache_position is managed internally by generate() in
-            # transformers >=5.0 when past_key_values is provided.
+            # cache_position 在 transformers >=5.0 中当提供 past_key_values 时
+            # 由 generate() 内部管理。
             if past_len > 0:
                 past_mask = torch.ones(
                     (attention_mask.shape[0], past_len),
@@ -653,7 +652,7 @@ class HuggingFaceConnector(EngineConnector):
         generated_ids = outputs.sequences[0, prompt_len:]
         text = self.tokenizer.decode(generated_ids, skip_special_tokens=True).strip()
 
-        # Always-on: warn on empty output
+        # 始终开启：输出为空时警告
         if not text:
             import warnings as _warnings
             _warnings.warn(
@@ -673,7 +672,7 @@ class HuggingFaceConnector(EngineConnector):
 
         return text
 
-    # --- Cross-model rosetta projection ---
+    # --- 跨模型 Rosetta Stone 投影 ---
 
     def _apply_rosetta_projection(
         self,
@@ -681,10 +680,10 @@ class HuggingFaceConnector(EngineConnector):
         context: THOUGHTRELAYContext,
         _diagnostics: Optional[Any] = None,
     ) -> THOUGHTRELAYContext:
-        """Project cross-model context to this model's space.
+        """将跨模型上下文投影到此模型的空间。
 
-        Handles: THOUGHTRELAYMap lookup/calibration, quality gate, projection, KV-cache priming.
-        Returns a new THOUGHTRELAYContext with model_hash == self._model_hash.
+        处理：THOUGHTRELAYMap 查找/校准、质量门控、投影、KV-cache 预填充。
+        返回一个新的 THOUGHTRELAYContext，其 model_hash == self._model_hash。
         """
         import torch
 
@@ -697,7 +696,7 @@ class HuggingFaceConnector(EngineConnector):
 
         thoughtrelay_map = self._get_or_calibrate_map(source)
 
-        # Advisory quality gate — log warning but proceed
+        # 建议性质量门控 — 记录警告但继续执行
         prompt_tokens = max(0, context.seq_len - context.num_steps)
         from ..rosetta.quality import assess_transfer
         quality = assess_transfer(prompt_tokens=prompt_tokens)
@@ -707,7 +706,7 @@ class HuggingFaceConnector(EngineConnector):
                 quality.reason,
             )
 
-        # Determine projection method name
+        # 确定投影方法名称
         method = getattr(thoughtrelay_map, "method", None)
         method_name = method.name if hasattr(method, "name") else str(method or "")
 
@@ -718,7 +717,7 @@ class HuggingFaceConnector(EngineConnector):
             _diagnostics.quality_gate_reason = quality.reason
             _diagnostics.prompt_tokens = prompt_tokens
 
-        # Project source hidden state → target embedding space
+        # 将源隐藏状态投影到目标嵌入空间
         use_metrics = _diagnostics is not None
         result = source.project_hidden_for_cross_model(
             context.last_hidden_state, thoughtrelay_map,
@@ -732,13 +731,13 @@ class HuggingFaceConnector(EngineConnector):
         else:
             projected = result
 
-        # Ensure [1, N, D_tgt] shape for KV-cache priming
+        # 确保 [1, N, D_tgt] 形状用于 KV-cache 预填充
         if projected.dim() == 1:
             projected = projected.unsqueeze(0)
         if projected.dim() == 2:
             projected = projected.unsqueeze(0)
 
-        # Prime this model's KV-cache with projected embedding
+        # 用投影后的嵌入预填充此模型的 KV-cache
         embed_input = projected.to(self.device).to(self.model.dtype)
         embed_mask = torch.ones(
             (1, embed_input.shape[1]), dtype=torch.long, device=self.device,
@@ -762,16 +761,16 @@ class HuggingFaceConnector(EngineConnector):
         )
 
     def _get_or_calibrate_map(self, source: "HuggingFaceConnector") -> Any:
-        """Get THOUGHTRELAYMap for source→self, calibrating if needed.
+        """获取 source→self 的 THOUGHTRELAYMap，必要时进行校准。
 
-        3-tier cache: memory → disk registry → calibrate (one-time).
+        三级缓存：内存 → 磁盘注册表 → 校准（一次性）。
         """
-        # Tier 1: In-memory cache
+        # 第 1 级：内存缓存
         cache_key = source._model_hash
         if cache_key in self._thoughtrelay_map_cache:
             return self._thoughtrelay_map_cache[cache_key]
 
-        # Tier 2: Disk registry (~/.thoughtrelay/maps/)
+        # 第 2 级：磁盘注册表（~/.thoughtrelay/maps/）
         from ..rosetta.registry import load_map
         thoughtrelay_map = load_map(
             source._model_hash, self._model_hash, device=self.device,
@@ -780,7 +779,7 @@ class HuggingFaceConnector(EngineConnector):
             self._thoughtrelay_map_cache[cache_key] = thoughtrelay_map
             return thoughtrelay_map
 
-        # Tier 3: Calibrate (auto-saves to disk)
+        # 第 3 级：校准（自动保存到磁盘）
         from ..rosetta.calibrate import calibrate
         thoughtrelay_map = calibrate(
             source.model, self.model,
@@ -794,32 +793,32 @@ class HuggingFaceConnector(EngineConnector):
         self, hidden_state: Any, thoughtrelay_map: Any, temperature: float = 1.0,
         return_metrics: bool = False,
     ) -> Any:
-        """Project source hidden state to target embedding space via Rosetta Stone.
+        """通过 Rosetta Stone 将源隐藏状态投影到目标嵌入空间。
 
-        Supports two method families:
-        - vocab_mediated: Uses shared vocabulary as bridge (zero learned params).
-          source lm_head -> softmax -> target input embeddings.
-        - vocab_overlap: Cross-family variant — projects through overlapping
-          tokens between different tokenizers.
+        支持两种方法族：
+        - vocab_mediated：使用共享词表作为桥梁（零学习参数）。
+          source lm_head -> softmax -> target input embeddings。
+        - vocab_overlap：跨系列变体 — 通过不同 tokenizer 之间的
+          重叠 token 进行投影。
 
-        Args:
-            hidden_state: Tensor of shape [..., D_src] from this (source) model.
-            thoughtrelay_map: THOUGHTRELAYMap with w_map, target_norm, and optional bias.
-            temperature: Softmax temperature for vocab-mediated/overlap projection.
-                Lower = sharper (closer to argmax), higher = softer. Default 1.0.
-                Tested 0.3–2.0 on GSM8K 2-agent rosetta (Qwen 7B → Llama 3B,
-                n=200, A100): no significant difference between 0.5 and 1.0;
-                temperatures above 1.0 degrade accuracy. Standard softmax (1.0)
-                is the correct default.
+        参数:
+            hidden_state: 来自此（源）模型的形状为 [..., D_src] 的张量。
+            thoughtrelay_map: 包含 w_map、target_norm 和可选 bias 的 THOUGHTRELAYMap。
+            temperature: vocab-mediated/overlap 投影的 softmax 温度。
+                越低越尖锐（更接近 argmax），越高越柔和。默认 1.0。
+                在 GSM8K 2-agent rosetta 上测试 0.3–2.0（Qwen 7B → Llama 3B，
+                n=200, A100）：0.5 和 1.0 之间无显著差异；
+                超过 1.0 的温度会降低准确率。标准 softmax (1.0)
+                是正确的默认值。
 
-        Returns:
-            Projected tensor of shape [..., D_tgt] suitable for injection
-            into the target model via inputs_embeds.
+        返回:
+            形状为 [..., D_tgt] 的投影张量，适合通过 inputs_embeds
+            注入目标模型。
         """
         import torch as _torch
 
         def _np_to_torch(arr):
-            """Convert numpy projection result back to torch tensor."""
+            """将 numpy 投影结果转换回 torch 张量。"""
             if isinstance(arr, _torch.Tensor):
                 return arr
             return _torch.from_numpy(arr).to(

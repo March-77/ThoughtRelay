@@ -1,25 +1,25 @@
-"""THOUGHTRELAY latent thinking model plugin for vLLM.
+"""THOUGHTRELAY 用于 vLLM 的隐式思考模型插件。
 
-Wraps vLLM model classes to add N latent forward-pass steps during prefill.
-Each step extracts the last hidden state, projects it back to embedding space,
-and feeds it as the next input -- building reasoning state in the KV-cache
-without generating text tokens.
+封装 vLLM 模型类，在预填充期间添加 N 个隐式前向传播步骤。
+每一步提取最后一个隐藏状态，将其投影回嵌入空间，
+并将其作为下一个输入输入——在 KV-cache 中构建推理状态
+而不生成文本 token。
 
-The latent loop uses the extend pattern: the prompt is padded with N
-placeholder tokens (via ``prepare_latent_prompt``). Each step writes to a
-NEW position (L, L+1, ..., L+N-1), creating a causal chain where each
-step attends to all prior latent positions. This matches the HuggingFace
-reference implementation's ``generate_latent_steps()``.
+隐式循环使用 extend 模式：prompt 用 N 个占位符 token
+填充（通过 ``prepare_latent_prompt``）。每一步写入一个
+新位置（L, L+1, ..., L+N-1），创建一个因果链，其中
+每一步关注所有先前的隐式位置。这匹配 HuggingFace
+参考实现的 ``generate_latent_steps()``。
 
-Between steps, a new ForwardContext is set with decode-like attention metadata
-(max_query_len=1), following the same pattern used by vLLM's EAGLE speculative
-decoding proposer.
+步骤之间，创建一个新的 ForwardContext，设置解码式的注意力元数据
+（max_query_len=1），遵循 vLLM EAGLE 推测解码提议器
+使用的相同模式。
 
-Registered via the ``vllm.general_plugins`` entry point so it is auto-discovered
-by all vLLM processes (including workers spawned via multiprocessing).
+通过 ``vllm.general_plugins`` 入口点注册，以便被所有
+vLLM 进程自动发现（包括通过多进程生成的 worker）。
 
-FRAGILE(vllm): F8 -- Qwen2ForCausalLM import path, F9 -- ModelRegistry API.
-Validated on vLLM 0.17-0.18.
+FRAGILE(vllm): F8 -- Qwen2ForCausalLM 导入路径, F9 -- ModelRegistry API。
+在 vLLM 0.17-0.18 上验证。
 """
 
 import logging
@@ -31,19 +31,20 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_LATENT_STEPS = 20
 
-# Cache for loaded target model weights: model_id → (embed_weight, tokenizer, config)
+# 加载的目标模型权重缓存：model_id → (embed_weight, tokenizer, config)
 _target_weights_cache: Dict[str, Tuple[Any, Any, Any]] = {}
 
 
 def register():
-    """Entry point called by vLLM's plugin system.
+    """vLLM 插件系统调用的入口点。
 
-    Registers THOUGHTRELAY latent model wrappers for supported architectures:
-    Qwen2, Llama, Mistral, Gemma. Users activate via
-    ``hf_overrides={"architectures": ["THOUGHTRELAYLatent<Arch>ForCausalLM"]}``.
+    为支持的架构注册 THOUGHTRELAY 隐式模型包装器：
+    Qwen2、Llama、Mistral、Gemma。用户通过
+    ``hf_overrides={"architectures": ["THOUGHTRELAYLatent<Arch>ForCausalLM"]}``
+    激活。
 
-    Uses string-form registration ("module:ClassName") for lazy loading to
-    avoid CUDA re-initialization issues in vLLM worker processes.
+    使用字符串形式的注册（"module:ClassName"）进行延迟加载，
+    以避免 vLLM worker 进程中的 CUDA 重新初始化问题。
     """
     from ._vllm_compat import HAS_VLLM_MODELS, ModelRegistry
 
@@ -64,7 +65,7 @@ def register():
         ModelRegistry.register_model(thoughtrelay_name, f"{_module}:{thoughtrelay_name}")
         registered.append(thoughtrelay_name)
 
-        # Optional: override the built-in class for auto-activation
+        # 可选：覆盖内置类以自动激活
         env_key = f"THOUGHTRELAY_OVERRIDE_{orig_name.replace('ForCausalLM', '').upper()}"
         if os.environ.get(env_key, "0") == "1":
             ModelRegistry.register_model(orig_name, f"{_module}:{thoughtrelay_name}")
@@ -78,17 +79,17 @@ def register():
 
 
 # ---------------------------------------------------------------------------
-# Target model weight loading (for cross-model rosetta)
+# 目标模型权重加载（用于跨模型 Rosetta Stone）
 # ---------------------------------------------------------------------------
 
 def _load_target_model_weights(model_id: str) -> Tuple[Any, Any, Any]:
-    """Load target model's embed_tokens weight, tokenizer, and config.
+    """加载目标模型的 embed_tokens 权重、tokenizer 和配置。
 
-    Uses safetensors for minimal memory (only loads the embedding tensor).
-    Results are cached in ``_target_weights_cache`` for reuse.
+    使用 safetensors 以最小化内存（仅加载嵌入张量）。
+    结果缓存在 ``_target_weights_cache`` 中供复用。
 
-    Returns:
-        (embed_weight, tokenizer, config) tuple.
+    返回:
+        (embed_weight, tokenizer, config) 元组。
     """
     if model_id in _target_weights_cache:
         return _target_weights_cache[model_id]
@@ -105,13 +106,13 @@ def _load_target_model_weights(model_id: str) -> Tuple[Any, Any, Any]:
         from huggingface_hub import hf_hub_download
         from safetensors import safe_open
 
-        # Try single safetensors file
+        # 尝试单个 safetensors 文件
         try:
             path = hf_hub_download(model_id, "model.safetensors")
             with safe_open(path, framework="pt") as f:
                 embed_weight = f.get_tensor("model.embed_tokens.weight")
         except Exception:
-            # Try sharded model
+            # 尝试分片模型
             index_path = hf_hub_download(model_id, "model.safetensors.index.json")
             with open(index_path) as f:
                 index = json.load(f)
@@ -139,15 +140,15 @@ def _load_target_model_weights(model_id: str) -> Tuple[Any, Any, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Shared projection logic (used by both real and stub classes)
+# 共享投影逻辑（由真实类和桩类共同使用）
 # ---------------------------------------------------------------------------
 
 def _setup_projection_from_weights(embed_weight, lm_head_weight, is_tied):
-    """Compute projection state from model weights.
+    """从模型权重计算投影状态。
 
-    Returns (is_tied, embed_weight_np, w_realign_np, target_norm_float).
-    Weights are returned as numpy float32 arrays (cached on CPU) so the
-    latent loop doesn't copy from GPU every iteration.
+    返回 (is_tied, embed_weight_np, w_realign_np, target_norm_float)。
+    权重以 numpy float32 数组形式返回（缓存在 CPU），
+    以便隐式循环不在每次迭代时从 GPU 复制。
     """
     import numpy as np
     import torch
@@ -180,10 +181,10 @@ def _setup_projection_from_weights(embed_weight, lm_head_weight, is_tied):
 
 
 def _project_hidden_state(hidden_state, is_tied, embed_weight, w_realign, target_norm):
-    """Project hidden state back to embedding space.
+    """将隐藏状态投影回嵌入空间。
 
-    Realign functions return numpy arrays — convert back to torch for vLLM
-    model forward passes.
+    对齐函数返回 numpy 数组 — 转换回 torch 用于 vLLM
+    模型前向传播。
     """
     import numpy as np
     import torch
@@ -197,7 +198,7 @@ def _project_hidden_state(hidden_state, is_tied, embed_weight, w_realign, target
     else:
         projected = apply_realignment(hidden_state, w_realign, target_norm)
 
-    # Convert numpy back to torch for vLLM model forward
+    # 将 numpy 转换回 torch 用于 vLLM 模型前向传播
     if isinstance(projected, np.ndarray):
         device = hidden_state.device if hasattr(hidden_state, "device") else "cpu"
         dtype = hidden_state.dtype if hasattr(hidden_state, "dtype") and isinstance(hidden_state.dtype, torch.dtype) else torch.float32
@@ -207,14 +208,14 @@ def _project_hidden_state(hidden_state, is_tied, embed_weight, w_realign, target
 
 
 # ---------------------------------------------------------------------------
-# Factory for real vLLM model class
+# 真实 vLLM 模型类的工厂
 # ---------------------------------------------------------------------------
 
 def _make_latent_model_cls(base_cls: type) -> type:
-    """Factory that creates a latent thinking wrapper for any vLLM model class.
+    """为任何 vLLM 模型类创建隐式思考包装器的工厂。
 
-    The returned class inherits from ``base_cls`` at definition time,
-    avoiding runtime ``__bases__`` mutation.
+    返回的类在定义时继承自 ``base_cls``，
+    避免运行时 ``__bases__`` 变更。
     """
 
     class _THOUGHTRELAYLatentModel(base_cls):
@@ -241,9 +242,9 @@ def _make_latent_model_cls(base_cls: type) -> type:
             self._w_realign = None
             self._target_norm = None
 
-            # Cross-model rosetta projection state (read lazily — the KV
-            # connector sets THOUGHTRELAY_TARGET_MODEL during its __init__, which runs
-            # AFTER the model is loaded in vLLM's init sequence).
+            # 跨模型 Rosetta Stone 投影状态（延迟读取 — KV
+            # 连接器在其 __init__ 期间设置 THOUGHTRELAY_TARGET_MODEL，
+            # 这在 vLLM 的初始化序列中模型加载之后运行）。
             self._cross_model_ready = False
             self._thoughtrelay_map = None
             self._source_lm_head_cpu = None
@@ -254,7 +255,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
             )
 
         def _check_parallelism(self, vllm_config: Any) -> None:
-            """Disable latent steps under tensor/pipeline parallelism."""
+            """在张量/流水线并行下禁用隐式步骤。"""
             if vllm_config is None:
                 return
             parallel_config = getattr(vllm_config, "parallel_config", None)
@@ -270,7 +271,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 self._num_latent_steps = 0
 
         def _setup_projection(self):
-            """Detect tied/untied weights and cache projection state."""
+            """检测绑定/未绑定权重并缓存投影状态。"""
             from ..realign import needs_realignment
 
             config = self.config if hasattr(self, "config") else None
@@ -318,11 +319,11 @@ def _make_latent_model_cls(base_cls: type) -> type:
             return None
 
         def _setup_cross_model(self) -> None:
-            """Load target model weights and build THOUGHTRELAYMap for rosetta projection.
+            """加载目标模型权重并构建 THOUGHTRELAYMap 用于 Rosetta Stone 投影。
 
-            Called lazily on first prefill when ``thoughtrelay_target_model`` is set.
-            Loads only the target model's embed_tokens weight (~600MB) and
-            tokenizer — not the full model.
+            当设置了 ``thoughtrelay_target_model`` 时，在首次预填充时
+            延迟调用。仅加载目标模型的 embed_tokens 权重（约 600MB）
+            和 tokenizer — 而非完整模型。
             """
             self._cross_model_ready = True
             target_model_id = os.environ.get("THOUGHTRELAY_TARGET_MODEL", "")
@@ -336,18 +337,18 @@ def _make_latent_model_cls(base_cls: type) -> type:
 
                 import torch
 
-                # Source lm_head weight (CPU float32) for projection
+                # 源 lm_head 权重（CPU float32）用于投影
                 lm_head = self._get_lm_head_weight()
                 if lm_head is None:
-                    lm_head = self._get_embed_weight()  # tied weights
+                    lm_head = self._get_embed_weight()  # 绑定权重
                 if lm_head is None:
                     logger.warning("No lm_head weight for cross-model projection")
                     return
                 self._source_lm_head_cpu = lm_head.detach().cpu().to(torch.float32)
 
-                # Source model identity: prefer explicit THOUGHTRELAY_SOURCE_MODEL
-                # (set via thoughtrelay_source_model in kv_connector_extra_config),
-                # fall back to config._name_or_path.
+                # 源模型身份：优先使用显式的 THOUGHTRELAY_SOURCE_MODEL
+                # （通过 kv_connector_extra_config 中的 thoughtrelay_source_model 设置），
+                # 回退到 config._name_or_path。
                 source_model_id = os.environ.get(
                     "THOUGHTRELAY_SOURCE_MODEL",
                     getattr(self.config, "_name_or_path", "unknown"),
@@ -359,8 +360,8 @@ def _make_latent_model_cls(base_cls: type) -> type:
                     target_config.to_dict() if hasattr(target_config, "to_dict") else {}
                 )
 
-                # Load source tokenizer. _name_or_path may be a local
-                # directory that doesn't exist on this machine.
+                # 加载源 tokenizer。_name_or_path 可能是本地
+                # 目录，在此机器上不存在。
                 from transformers import AutoTokenizer
                 try:
                     source_tokenizer = AutoTokenizer.from_pretrained(source_model_id)
@@ -372,7 +373,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
                     )
                     return
 
-                # Build THOUGHTRELAYMap via calibrate_from_weights
+                # 通过 calibrate_from_weights 构建 THOUGHTRELAYMap
                 from ..rosetta.calibrate import calibrate_from_weights
                 self._thoughtrelay_map = calibrate_from_weights(
                     source_model_id=source_model_id,
@@ -397,12 +398,12 @@ def _make_latent_model_cls(base_cls: type) -> type:
             query_start_loc: Any, prefill_req_indices: list,
             num_prefill: int,
         ) -> None:
-            """Project enriched hidden states via rosetta for cross-model transfer.
+            """通过 Rosetta Stone 投影丰富的隐藏状态用于跨模型传输。
 
-            Runs after the latent loop. For each prefill request, projects the
-            enriched hidden state to the target model's embedding space and
-            stores it in the module-level ``_PROJECTED_EMBEDDINGS`` dict for
-            the KV connector to flush to disk.
+            在隐式循环之后运行。对于每个预填充请求，将
+            丰富的隐藏状态投影到目标模型的嵌入空间，并
+            存储在模块级 ``_PROJECTED_EMBEDDINGS`` 字典中，
+            供 KV 连接器刷新到磁盘。
             """
             if not self._cross_model_ready:
                 self._setup_cross_model()
@@ -421,9 +422,9 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 compute_request_hash,
             )
 
-            # Try to get request_id from forward context for _REQUEST_STORE_KEYS
-            # lookup. The connector's build_connector_meta resolves explicit
-            # store keys (from kv_transfer_params) and stores the mapping.
+            # 尝试从前向上下文获取 request_id 用于 _REQUEST_STORE_KEYS
+            # 查找。连接器的 build_connector_meta 解析显式的
+            # 存储 key（来自 kv_transfer_params）并存储映射。
             _fwd_req_id = ""
             try:
                 from vllm.forward_context import get_forward_context as _gfc
@@ -440,7 +441,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 chunk_start = int(query_start_loc[req_idx].item())
                 chunk_end = int(query_start_loc[req_idx + 1].item())
 
-                # CPU-side projection (~1ms)
+                # CPU 端投影（约 1ms）
                 hidden_cpu = last_hiddens[i : i + 1].detach().cpu().to(torch.float32)
 
                 if self._thoughtrelay_map.method == ProjectionMethod.VOCAB_OVERLAP:
@@ -459,8 +460,8 @@ def _make_latent_model_cls(base_cls: type) -> type:
                         target_norm=self._thoughtrelay_map.target_norm,
                     )
 
-                # Derive store key: use _REQUEST_STORE_KEYS (which resolves
-                # explicit keys from kv_transfer_params), fall back to chunk hash.
+                # 推导 store key：使用 _REQUEST_STORE_KEYS（解析来自
+                # kv_transfer_params 的显式 key），回退到块哈希。
                 store_key = _REQUEST_STORE_KEYS.get(_fwd_req_id, "")
                 if not store_key:
                     req_token_ids = input_ids[chunk_start:chunk_end].tolist()
@@ -477,7 +478,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 )
 
         def _is_profiling(self) -> bool:
-            """Detect vLLM's profiling phase (attn_metadata is None)."""
+            """检测 vLLM 的性能分析阶段（attn_metadata 为 None）。"""
             try:
                 from vllm.forward_context import get_forward_context
                 ctx = get_forward_context()
@@ -488,7 +489,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
             return False
 
         def _is_prefill(self) -> bool:
-            """Detect prefill using max_query_len from attention metadata."""
+            """使用注意力元数据中的 max_query_len 检测预填充。"""
             try:
                 from vllm.forward_context import get_forward_context
                 ctx = get_forward_context()
@@ -513,10 +514,10 @@ def _make_latent_model_cls(base_cls: type) -> type:
             self, original_meta: Any, slot_mapping: Any,
             seq_lens: Any, block_table: Any,
         ) -> Any:
-            """Build decode-like FlashAttentionMetadata for batched latent step.
+            """为批量隐式步骤构建解码式的 FlashAttentionMetadata。
 
-            Each request gets 1 query token (decode-like). Supports
-            arbitrary number of requests in the batch.
+            每个请求获得 1 个查询 token（解码式）。
+            支持批次中任意数量的请求。
             """
             import torch
 
@@ -548,7 +549,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
             )
 
         def _compute_slot(self, position: int, block_table: Any, req_idx: int = 0) -> int:
-            """Compute physical KV-cache slot for a position."""
+            """计算某位置的物理 KV-cache slot。"""
             block_idx = position // self._block_size
             block_number = block_table[req_idx, block_idx].item()
             return block_number * self._block_size + (position % self._block_size)
@@ -561,23 +562,24 @@ def _make_latent_model_cls(base_cls: type) -> type:
             inputs_embeds: Optional[Any] = None,
             **kwargs,
         ) -> Any:
-            """Forward pass with latent thinking steps (extend pattern).
+            """带有隐式思考步骤的前向传播（extend 模式）。
 
-            The prompt must be padded with N placeholder tokens (via
-            ``prepare_latent_prompt``). The scheduler allocates L+N blocks.
-            During the latent loop, positions L..L+N-1 get NEW KV entries
-            (overwriting the placeholder KV). Each step sees all prior
-            latent positions (causal chain matching HuggingFace extend).
+            prompt 必须用 N 个占位符 token 填充
+            （通过 ``prepare_latent_prompt``）。
+            调度器分配 L+N 个块。在隐式循环中，
+            位置 L..L+N-1 获得新的 KV 条目
+            （覆盖占位符 KV）。每一步看到所有先前的
+            隐式位置（匹配 HuggingFace extend 的因果链）。
 
-            The placeholder KV at positions L..L+N-1 is overwritten before
-            being read at each layer (reshape_and_cache_flash writes K,V
-            BEFORE attention reads). Combined with incrementing seq_lens,
-            the placeholder choice is irrelevant.
+            位置 L..L+N-1 的占位符 KV 在每层被读取之前
+            被覆盖（reshape_and_cache_flash 在注意力读取之前
+            写入 K,V）。结合递增的 seq_lens，
+            占位符的选择无关紧要。
 
-            Seed hidden state is extracted from position L-1 (the real
-            last prompt token), NOT L+N-1 (the last placeholder).
+            种子隐藏状态从位置 L-1（真实的最后一个 prompt token）
+            提取，而非 L+N-1（最后一个占位符）。
 
-            Output shape is preserved: [num_tokens, hidden_dim].
+            输出形状保持不变：[num_tokens, hidden_dim]。
             """
             import torch
 
@@ -593,7 +595,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
             if not self._should_think():
                 return hidden_states
 
-            # Lazy projection setup
+            # 延迟投影设置
             if not self._projection_ready:
                 self._setup_projection()
 
@@ -601,7 +603,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
             if N <= 0:
                 return hidden_states
 
-            # Get ForwardContext for metadata
+            # 获取前向上下文的元数据
             try:
                 from vllm.forward_context import get_forward_context, set_forward_context
                 fwd_ctx = get_forward_context()
@@ -619,11 +621,11 @@ def _make_latent_model_cls(base_cls: type) -> type:
             block_table = original_meta.block_table
             num_reqs = seq_lens.shape[0]
 
-            # Find prefill requests and their real prompt length (L = seq_len - N)
+            # 查找预填充请求及其真实 prompt 长度（L = seq_len - N）
             prefill_req_indices = []
-            real_last_indices = []  # position L-1 in the flat batch (seed)
-            logit_indices = []      # position L+N-1 in the flat batch (output)
-            real_prompt_lens = []   # L per request
+            real_last_indices = []  # 扁平批次中的位置 L-1（种子）
+            logit_indices = []      # 扁平批次中的位置 L+N-1（输出）
+            real_prompt_lens = []   # 每个请求的 L
 
             for i in range(num_reqs):
                 total_len = int(seq_lens[i].item())
@@ -635,13 +637,13 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 if query_len <= 1:
                     continue
 
-                # This is a padded prefill request: total_len = L + N
+                # 这是一个填充的预填充请求：total_len = L + N
                 L = total_len - N
 
-                # Validate padding: last N tokens should all be copies of
-                # token at position L-1 (set by prepare_latent_prompt).
-                # Without proper padding, the latent loop overwrites real
-                # prompt KV entries, corrupting generation.
+                # 验证填充：最后 N 个 token 应该是位置 L-1 处
+                # token 的副本（由 prepare_latent_prompt 设置）。
+                # 没有正确的填充，隐式循环会覆盖真实的
+                # prompt KV 条目，破坏生成。
                 if input_ids is not None and query_len == total_len:
                     pad_region = input_ids[chunk_start + L : chunk_end]
                     if pad_region.numel() == N:
@@ -655,18 +657,18 @@ def _make_latent_model_cls(base_cls: type) -> type:
                             )
                             continue
 
-                # With chunked prefill, only part of the prompt may be in
-                # this chunk. We need the FULL prompt's last N positions
-                # to be in this chunk for extend to work.
-                # The chunk covers positions (total_len - query_len)..total_len-1.
+                # 使用分块预填充时，可能只有 prompt 的一部分
+                # 在此块中。我们需要完整 prompt 的最后 N 个位置
+                # 在此块中才能使 extend 工作。
+                # 块覆盖位置 (total_len - query_len)..total_len-1。
                 chunk_first_pos = total_len - query_len
                 if chunk_first_pos > L - 1:
-                    # Position L-1 (seed) is not in this chunk — skip
+                    # 位置 L-1（种子）不在此块中 — 跳过
                     continue
 
-                # Chunk-relative indices
+                # 块相对索引
                 seed_chunk_idx = chunk_start + (L - 1 - chunk_first_pos)
-                logit_chunk_idx = chunk_end - 1  # last token in chunk = L+N-1
+                logit_chunk_idx = chunk_end - 1  # 块中最后一个 token = L+N-1
 
                 prefill_req_indices.append(i)
                 real_last_indices.append(seed_chunk_idx)
@@ -679,12 +681,12 @@ def _make_latent_model_cls(base_cls: type) -> type:
             num_prefill = len(prefill_req_indices)
             device = positions.device
 
-            # Seed from position L-1 (real last prompt token), NOT L+N-1
+            # 从位置 L-1（真实最后一个 prompt token）提取种子，而非 L+N-1
             last_hiddens = hidden_states[real_last_indices, :]
 
             prefill_block_table = block_table[prefill_req_indices]
 
-            # Extend loop: each step writes to a NEW position
+            # Extend 循环：每一步写入一个新位置
             original_hidden = hidden_states
             t0 = time.monotonic()
             steps_completed = 0
@@ -702,21 +704,21 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 )
                 projected = projected.to(dtype=hidden_states.dtype)
 
-                # Position for this step: L + step (different for each request)
+                # 此步骤的位置：L + step（每个请求不同）
                 step_positions = torch.tensor(
                     [L + step for L in real_prompt_lens],
                     dtype=positions.dtype, device=device,
                 )
 
-                # Slot for this position
+                # 此位置的 slot
                 step_slots = torch.tensor(
                     [self._compute_slot(L + step, prefill_block_table, req_idx=i)
                      for i, L in enumerate(real_prompt_lens)],
                     dtype=torch.int64, device=device,
                 )
 
-                # seq_lens grows each step: L + step + 1
-                # (attend to prompt + all prior latent steps + this step)
+                # seq_lens 每步增长：L + step + 1
+                # （关注 prompt + 所有先前的隐式步骤 + 此步骤）
                 step_seq_lens = torch.tensor(
                     [L + step + 1 for L in real_prompt_lens],
                     dtype=seq_lens.dtype, device=device,
@@ -731,11 +733,11 @@ def _make_latent_model_cls(base_cls: type) -> type:
                 per_layer_meta = {name: latent_meta for name in attn_metadata}
                 per_layer_slots = {name: step_slots for name in attn_metadata}
 
-                # Pass a dummy input_ids alongside inputs_embeds. When
-                # CUDA graphs / torch.compile are active, the compiled
-                # forward traces input_ids.size() which fails on None.
-                # The model uses inputs_embeds when provided, so the
-                # dummy IDs are ignored.
+                # 在 inputs_embeds 旁边传递一个虚拟的 input_ids。
+                # 当 CUDA 图 / torch.compile 激活时，编译的
+                # 前向传播追踪 input_ids.size()，在 None 上会失败。
+                # 模型在提供 inputs_embeds 时使用它，所以
+                # 虚拟 ID 被忽略。
                 dummy_ids = torch.zeros(
                     num_prefill, dtype=torch.long, device=device,
                 )
@@ -764,8 +766,8 @@ def _make_latent_model_cls(base_cls: type) -> type:
                     elapsed_ms / steps_completed,
                 )
 
-                # Cross-model rosetta projection (if configured).
-                # Read env var lazily — the KV connector sets it after model init.
+                # 跨模型 Rosetta Stone 投影（如果配置了）。
+                # 延迟读取环境变量 — KV 连接器在模型初始化后设置。
                 thoughtrelay_target = os.environ.get("THOUGHTRELAY_TARGET_MODEL", "")
                 if thoughtrelay_target:
                     self._project_cross_model(
@@ -773,7 +775,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
                         prefill_req_indices, num_prefill,
                     )
 
-                # Replace the logit position (L+N-1) with the enriched hidden
+                # 用丰富的隐藏替换 logit 位置 (L+N-1)
                 original_hidden = original_hidden.clone()
                 for i, idx in enumerate(logit_indices):
                     original_hidden[idx, :] = last_hiddens[i, :]
@@ -786,7 +788,7 @@ def _make_latent_model_cls(base_cls: type) -> type:
 
 
 # ---------------------------------------------------------------------------
-# Concrete model classes
+# 具体模型类
 # ---------------------------------------------------------------------------
 
 def _build_qwen2_class():
@@ -818,7 +820,7 @@ def _build_gemma_class():
 
 
 class _THOUGHTRELAYLatentStub:
-    """Stub class for testing without vLLM."""
+    """用于无 vLLM 测试的桩类。"""
 
     _PREFILL_THRESHOLD = 2
 
@@ -836,7 +838,7 @@ class _THOUGHTRELAYLatentStub:
         self._w_realign = None
         self._target_norm = None
 
-        # Cross-model rosetta projection state
+        # 跨模型 Rosetta Stone 投影状态
         self._thoughtrelay_target_model = os.environ.get("THOUGHTRELAY_TARGET_MODEL", "")
         self._cross_model_ready = False
         self._thoughtrelay_map = None
@@ -884,18 +886,18 @@ class _THOUGHTRELAYLatentStub:
         return None
 
     def _project_hidden(self, hidden_state: Any) -> Any:
-        """Convenience wrapper for tests."""
+        """测试的便捷包装器。"""
         return _project_hidden_state(
             hidden_state, self._is_tied,
             self._embed_weight, self._w_realign, self._target_norm,
         )
 
     def _project_cross_model_stub(self, hidden_state: Any) -> Optional[Any]:
-        """Project hidden state via rosetta (stub version for testing).
+        """通过 Rosetta Stone 投影隐藏状态（测试用桩版本）。
 
-        Unlike the real ``_project_cross_model`` which works with vLLM
-        metadata, this takes a single hidden state tensor directly.
-        Returns the projected embedding or None if cross-model is not set up.
+        与真实的 ``_project_cross_model``（使用 vLLM
+        元数据）不同，这直接接受单个隐藏状态张量。
+        如果跨模型未设置，返回投影嵌入或 None。
         """
         if self._thoughtrelay_map is None or self._source_lm_head_cpu is None:
             return None

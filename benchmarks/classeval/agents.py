@@ -1,4 +1,4 @@
-"""Agent definitions and prompt builders for the ClassEval benchmark.
+"""ClassEval 基准测试的 Agent 定义和 prompt 构建器。
 
 ClassEval tests incremental class generation where methods depend on each other.
 Three generation strategies:
@@ -21,7 +21,7 @@ def build_direct_prompt(
     class_description: str,
     import_statement: str,
 ) -> List[Dict[str, str]]:
-    """Build prompt for direct (single-shot) class generation.
+    """构建直接（单次）类生成的 prompt。
 
     The model generates the entire class implementation at once.
     """
@@ -46,7 +46,7 @@ def build_text_prompt(
     prior_methods_text: str,
     import_statement: str,
 ) -> List[Dict[str, str]]:
-    """Build prompt for text-chain incremental generation.
+    """构建文本链增量生成的 prompt。
 
     Prior methods are included as text context in the prompt.
     """

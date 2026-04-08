@@ -1,4 +1,4 @@
-"""Result saving utilities for benchmarks."""
+"""基准测试的结果保存工具。"""
 
 import json
 import os
@@ -14,9 +14,9 @@ def save_results(
     mode: str,
     n_samples: int,
 ) -> str:
-    """Save benchmark results to a timestamped JSON file.
+    """将基准测试结果保存到带时间戳的 JSON 文件。
 
-    Returns the output file path.
+    返回输出文件路径。
     """
     os.makedirs(output_dir, exist_ok=True)
 
@@ -29,7 +29,7 @@ def save_results(
         json.dump(data, f, indent=2, default=str)
     print(f"\nResults saved to: {output_path}")
 
-    # Also write a latest copy for easy access
+    # 同时写入最新副本以便快速访问
     latest_path = os.path.join(output_dir, f"{benchmark_name}_latest.json")
     with open(latest_path, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, default=str)

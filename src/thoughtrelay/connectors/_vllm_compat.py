@@ -1,16 +1,16 @@
-"""Centralized vLLM imports and stub classes.
+"""集中化的 vLLM 导入和桩类。
 
-All vLLM import paths are gathered here so breakage from vLLM API changes
-is caught in one place rather than scattered across multiple modules.
+所有 vLLM 导入路径集中在此处，以便 vLLM API 更改
+导致的破坏在一个地方捕获，而不是分散在多个模块中。
 
-FRAGILE(vllm): F7, F8 — vLLM import paths change across versions.
+FRAGILE(vllm): F7, F8 — vLLM 导入路径跨版本变化。
 """
 
 import logging
 
 logger = logging.getLogger(__name__)
 
-# --- vLLM KV connector base classes ---
+# --- vLLM KV 连接器基类 ---
 
 try:
     from vllm.distributed.kv_transfer.kv_connector.v1.base import (  # noqa: F401
@@ -21,8 +21,8 @@ try:
 
     HAS_VLLM = True
 
-    # Runtime version check — the model plugin uses FlashAttentionMetadata
-    # and set_forward_context APIs validated on vLLM 0.17-0.18.
+    # 运行时版本检查 — 模型插件使用 FlashAttentionMetadata
+    # 和 set_forward_context API，在 vLLM 0.17-0.18 上验证。
     try:
         import vllm as _vllm_mod
         _vllm_ver = getattr(_vllm_mod, "__version__", "0.0.0")
@@ -46,24 +46,24 @@ except ImportError:
     HAS_VLLM = False
 
     class KVConnectorRole:
-        """Stub for development without vLLM."""
+        """无 vLLM 时的开发桩。"""
 
         SCHEDULER = 0
         WORKER = 1
 
     class KVConnectorBase_V1:
-        """Stub base class for development on non-Linux platforms."""
+        """非 Linux 平台开发用桩基类。"""
 
         def __init__(self, **kwargs):
             pass
 
     class KVConnectorMetadata:
-        """Stub metadata class."""
+        """桩元数据类。"""
 
         pass
 
 
-# --- vLLM model classes ---
+# --- vLLM 模型类 ---
 
 try:
     from vllm.model_executor.models.registry import ModelRegistry  # noqa: F401
@@ -73,7 +73,7 @@ except ImportError:
     HAS_VLLM_MODELS = False
 
     class ModelRegistry:
-        """Stub for development without vLLM."""
+        """无 vLLM 时的开发桩。"""
 
         @staticmethod
         def register_model(name, cls):

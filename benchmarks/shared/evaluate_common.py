@@ -1,4 +1,4 @@
-"""Common evaluation utilities shared across benchmarks."""
+"""基准测试之间共享的通用评估工具。"""
 
 import math
 import re
@@ -6,18 +6,18 @@ from typing import Dict, List, Optional
 
 
 def normalize_answer(ans: Optional[str]) -> Optional[str]:
-    """Normalize an answer string for comparison."""
+    """规范化答案字符串以用于比较。"""
     if ans is None:
         return None
     ans = ans.strip().lower().replace(",", "")
-    # Remove trailing .0 for integer comparison
+    # 去除尾部的 .0 以用于整数比较
     if ans.endswith(".0"):
         ans = ans[:-2]
     return ans
 
 
 def check_correct(prediction: Optional[str], gold: Optional[str]) -> bool:
-    """Check if prediction matches gold answer (numeric comparison)."""
+    """检查预测值是否匹配标准答案（数值比较）。"""
     pred = normalize_answer(prediction)
     gold_norm = normalize_answer(gold)
     if pred is None or gold_norm is None:
@@ -26,7 +26,7 @@ def check_correct(prediction: Optional[str], gold: Optional[str]) -> bool:
 
 
 def compute_accuracy(results: List[Dict]) -> Dict:
-    """Compute accuracy and summary statistics from a list of results."""
+    """从结果列表中计算准确率和汇总统计。"""
     total = len(results)
     if total == 0:
         return {"accuracy": 0.0, "correct": 0, "total": 0}
@@ -40,9 +40,9 @@ def compute_accuracy(results: List[Dict]) -> Dict:
 
 
 def compute_stats(results: List[Dict]) -> Dict:
-    """Compute accuracy with Wilson score 95% CI.
+    """计算带 Wilson 分数 95% 置信区间的准确率。
 
-    Superset of compute_accuracy() — returns all existing keys plus CI bounds.
+    compute_accuracy() 的超集 — 返回所有现有键加上置信区间边界。
     """
     n = len(results)
     if n == 0:
@@ -51,7 +51,7 @@ def compute_stats(results: List[Dict]) -> Dict:
 
     k = sum(1 for r in results if r.get("correct", False))
     acc = k / n
-    # Wilson score interval
+    # Wilson 分数区间
     z = 1.96
     denom = 1 + z**2 / n
     center = (acc + z**2 / (2 * n)) / denom
@@ -66,10 +66,10 @@ def compute_stats(results: List[Dict]) -> Dict:
 
 
 def _chi2_sf_1df(x: float) -> float:
-    """Survival function for chi-squared distribution with 1 degree of freedom.
+    """卡方分布（1 个自由度）的生存函数。
 
-    Uses erfc: P(X > x) = erfc(sqrt(x/2) / sqrt(2)) for df=1,
-    which simplifies to erfc(sqrt(x/2)).
+    使用 erfc: P(X > x) = erfc(sqrt(x/2) / sqrt(2))，df=1,
+    简化为 erfc(sqrt(x/2))。
     """
     if x <= 0:
         return 1.0
@@ -82,10 +82,10 @@ def mcnemar_test(
     label_a: str = "A",
     label_b: str = "B",
 ) -> Dict:
-    """McNemar's test for paired nominal data (continuity-corrected).
+    """McNemar 配对名义数据检验（连续性修正）。
 
-    Compares two modes on the same samples (aligned by list index).
-    Returns 2x2 contingency counts, chi-square statistic, and p-value.
+    在同一组样本上比较两种模式（按列表索引对齐）。
+    返回 2x2 列联计数、卡方统计量和 p 值。
     """
     n = min(len(results_a), len(results_b))
     both_correct = a_only = b_only = both_wrong = 0
@@ -109,7 +109,7 @@ def mcnemar_test(
             "chi2": 0.0, "p_value": 1.0, "significant": False,
         }
 
-    chi2 = (abs(a_only - b_only) - 1) ** 2 / discordant  # continuity-corrected
+    chi2 = (abs(a_only - b_only) - 1) ** 2 / discordant  # 连续性修正
     p = _chi2_sf_1df(chi2)
     return {
         "both_correct": both_correct, "both_wrong": both_wrong,
@@ -120,10 +120,10 @@ def mcnemar_test(
 
 
 def compute_agreement(mode_results: Dict[str, List[Dict]]) -> Dict:
-    """Per-sample concordance analysis across modes.
+    """跨模式的逐样本一致性分析。
 
-    Takes {mode_name: results_list}, returns agreement summary with
-    pairwise McNemar tests and latent-specific failure analysis.
+    接收 {mode_name: results_list}，返回包含
+    配对 McNemar 检验和 latent 特有失败分析的一致性汇总。
     """
     modes = list(mode_results.keys())
     n = min(len(v) for v in mode_results.values())
@@ -145,14 +145,14 @@ def compute_agreement(mode_results: Dict[str, List[Dict]]) -> Dict:
     all_correct = sum(1 for s in per_sample if s["agreement"] == "all")
     all_wrong = sum(1 for s in per_sample if s["agreement"] == "none")
 
-    # Pairwise concordance tables
+    # 配对一致性表格
     concordance = {}
     for i, a in enumerate(modes):
         for b in modes[i + 1:]:
             concordance[f"{a}_vs_{b}"] = mcnemar_test(
                 mode_results[a], mode_results[b], label_a=a, label_b=b)
 
-    # Latent-specific failure analysis
+    # Latent 特有失败分析
     latent_unique_fails = None
     latent_unique_wins = None
     if "latent" in modes:
@@ -181,12 +181,12 @@ def compute_agreement(mode_results: Dict[str, List[Dict]]) -> Dict:
 
 
 def _mean(vals: list) -> float:
-    """Safe mean of a list, returns 0 if empty."""
+    """安全计算列表均值，空列表返回 0。"""
     return sum(vals) / len(vals) if vals else 0
 
 
 def _get_field(results: Optional[List[Dict]], key: str) -> list:
-    """Extract non-None values for a key from results."""
+    """从结果中提取某键的非 None 值。"""
     if results is None:
         return []
     return [r[key] for r in results if r.get(key) is not None]
@@ -263,7 +263,7 @@ def print_summary(
     if has_tps:
         lines.append(row)
 
-    # Peak GPU memory
+    # 峰值 GPU 显存
     row = f"| {'Mean peak GPU memory (MB)':<30} |"
     has_mem = False
     for _, w, res in modes:

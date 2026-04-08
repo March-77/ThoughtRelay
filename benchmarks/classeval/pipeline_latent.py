@@ -1,4 +1,4 @@
-"""Latent-mode pipeline: incremental class generation with KV-cache transfer.
+"""Latent 模式管道: 通过 KV-cache 传输的增量类生成。
 
 For each method in dependency order:
 1. Build prompt with class skeleton + current method description
@@ -78,7 +78,7 @@ def run_latent_pipeline(
             method_name = method_info["method_name"]
             agent_t0 = time.perf_counter()
 
-            # Build prompt for this method (no prior text context -- KV-cache has it)
+            # 为此方法构建提示词（无先前文本上下文 — KV-cache 中已有）
             messages = build_latent_prompt(
                 skeleton, class_description, method_info, import_statement,
             )
@@ -90,7 +90,7 @@ def run_latent_pipeline(
             total_prompt_tokens += p_tokens
             total_latent_steps += latent_steps
 
-            # Run latent steps with accumulated KV-cache
+            # 使用累积的 KV-cache 运行 latent 步骤
             step_past_kv = connector.generate_latent_steps(
                 input_ids,
                 latent_steps=latent_steps,
@@ -109,7 +109,7 @@ def run_latent_pipeline(
 
             kv_seq_len = get_past_length(step_past_kv)
 
-            # Generate the method text (we need the actual code for every method)
+            # 生成方法文本（每个方法都需要实际代码）
             method_text, gen_past_kv = generate_text(
                 model, tokenizer, input_ids, attention_mask, device,
                 past_key_values=step_past_kv,
@@ -123,7 +123,7 @@ def run_latent_pipeline(
             total_output_tokens += output_tokens
 
             # Carry KV-cache forward (use post-latent-steps cache, not post-generation)
-            # The generation KV includes the generated tokens which would interfere.
+            # 生成的 KV 包含生成的 token，这会干扰。
             # Use the latent-steps KV which captures the "understanding" without
             # the specific generated text.
             past_kv = step_past_kv
@@ -239,7 +239,7 @@ def run_latent_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run latent-mode pipeline on a list of ClassEval samples."""
+    """在 ClassEval 样本列表上运行 latent 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

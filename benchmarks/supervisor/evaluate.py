@@ -1,4 +1,4 @@
-"""MMLU answer extraction and accuracy evaluation for Supervisor benchmark."""
+"""MMLU answer extraction and accuracy evaluation for Supervisor 基准测试。"""
 
 import re
 from typing import Dict, List, Optional
@@ -9,7 +9,7 @@ REVERSE_MAP = {"A": 0, "B": 1, "C": 2, "D": 3}
 
 
 def extract_answer_letter(text: str) -> Optional[str]:
-    """Extract answer letter (A/B/C/D) from model output.
+    """从模型输出中提取答案字母 (A/B/C/D)。
 
     Priority:
     1. Standalone letter at start or end of text

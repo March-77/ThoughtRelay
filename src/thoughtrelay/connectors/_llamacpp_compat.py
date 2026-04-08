@@ -1,9 +1,9 @@
-"""ctypes wrappers for llama.cpp embedding weight extraction.
+"""llama.cpp 嵌入权重提取的 ctypes 包装器。
 
-Provides GGUF weight dequantization for cross-model rosetta projection
-on quantized models.
+为量化模型上的跨模型 Rosetta Stone 投影
+提供 GGUF 权重反量化。
 
-Requires: ``pip install thoughtrelay[llamacpp]`` (installs llama-cpp-python, gguf)
+需要: ``pip install thoughtrelay[llamacpp]``（安装 llama-cpp-python, gguf）
 """
 
 import logging
@@ -20,19 +20,18 @@ except ImportError:
 
 
 def extract_gguf_embedding_weights(model_path: str) -> Any:
-    """Extract and dequantize embed_tokens weight from a GGUF file.
+    """从 GGUF 文件提取并反量化 embed_tokens 权重。
 
-    Reads the ``token_embd.weight`` tensor from the GGUF file and
-    returns it as a float32 numpy array of shape ``[vocab_size, n_embd]``.
+    从 GGUF 文件中读取 ``token_embd.weight`` 张量，
+    返回 float32 numpy 数组，形状为 ``[vocab_size, n_embd]``。
 
-    Supports all quantization formats via the gguf package's built-in
-    dequantization.
+    通过 gguf 包的内置反量化支持所有量化格式。
 
-    Args:
-        model_path: Path to the GGUF model file.
+    参数:
+        model_path: GGUF 模型文件路径。
 
-    Returns:
-        numpy array [vocab_size, n_embd] in float32.
+    返回:
+        float32 numpy 数组 [vocab_size, n_embd]。
     """
     import numpy as np
 
@@ -47,7 +46,7 @@ def extract_gguf_embedding_weights(model_path: str) -> Any:
 
     reader = GGUFReader(model_path)
 
-    # Find token_embd.weight by iterating tensors (get_tensor takes int index)
+    # 通过迭代张量查找 token_embd.weight（get_tensor 接受整数索引）
     tensor = None
     for t in reader.tensors:
         if t.name == "token_embd.weight":
@@ -61,14 +60,14 @@ def extract_gguf_embedding_weights(model_path: str) -> Any:
             f"Available tensors (first 10): {available}"
         )
 
-    # Dequantize: tensor.data is raw quantized bytes for Q4/Q6/Q8 etc.
-    # gguf.quants.dequantize handles all quantization formats correctly.
+    # 反量化：tensor.data 是 Q4/Q6/Q8 等的原始量化字节。
+    # gguf.quants.dequantize 正确处理所有量化格式。
     data = gguf_dequantize(tensor.data, tensor.tensor_type).astype(np.float32).flatten()
 
-    # Infer shape from GGUF metadata (more reliable than tensor.shape
-    # which may reflect quantized block layout, not logical dimensions).
-    # Search all fields for embedding_length — model-agnostic, works
-    # for any architecture (llama, qwen2, gemma, mistral, phi, etc.)
+    # 从 GGUF 元数据推断形状（比 tensor.shape 更可靠，
+    # tensor.shape 可能反映量化块布局而非逻辑维度）。
+    # 搜索所有字段中的 embedding_length — 模型无关，
+    # 适用于任何架构（llama、qwen2、gemma、mistral、phi 等）
     n_embd_val = None
     for field_key in reader.fields:
         if field_key.endswith(".embedding_length"):
@@ -79,10 +78,10 @@ def extract_gguf_embedding_weights(model_path: str) -> Any:
                 break
 
     if n_embd_val is None:
-        # Last resort: use tensor.shape
+        # 最后的手段：使用 tensor.shape
         shape = tuple(tensor.shape)
         if len(shape) == 2:
-            n_embd_val = min(shape)  # smaller dim is n_embd
+            n_embd_val = min(shape)  # 较小维度是 n_embd
         else:
             raise ValueError(
                 f"Cannot determine n_embd from {model_path}. "
@@ -97,7 +96,7 @@ def extract_gguf_embedding_weights(model_path: str) -> Any:
 
     result = data.reshape(n_vocab_val, n_embd_val)
 
-    # Sanity check: dequantized embedding norms should be reasonable
+    # 完整性检查：反量化后的嵌入范数应该在合理范围内
     mean_norm = float(np.linalg.norm(result, axis=1).mean())
     if mean_norm > 100:
         logger.warning(

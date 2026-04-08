@@ -1,4 +1,4 @@
-"""THOUGHTRELAY codec roundtrip wrapper for benchmarks."""
+"""基准测试的 THOUGHTRELAY 编解码器往返包装器。"""
 
 import time
 import uuid
@@ -14,9 +14,9 @@ def thoughtrelay_kv_roundtrip(
     identity: Any,
     device: str,
 ) -> Tuple[Any, float, int]:
-    """Serialize KV-cache through the full THOUGHTRELAY codec and deserialize back.
+    """通过完整的 THOUGHTRELAY 编解码器序列化 KV-cache 并反序列化回来。
 
-    Returns (restored_kv, codec_time_ms, wire_bytes).
+    返回 (restored_kv, codec_time_ms, wire_bytes)。
     """
     from thoughtrelay.codec import decode as thoughtrelay_decode
     from thoughtrelay.codec import encode_kv_cache
@@ -51,7 +51,7 @@ def thoughtrelay_kv_roundtrip(
     wire_bytes = encode_kv_cache(kv_bytes, metadata)
     wire_size = len(wire_bytes)
 
-    # Decode on "receiving" side
+    # 在"接收"方解码
     thoughtrelay_msg = thoughtrelay_decode(wire_bytes)
     legacy_kv, _ = deserialize_kv_cache(thoughtrelay_msg.payload, device=device)
     restored_kv = legacy_to_dynamic_cache(legacy_kv)

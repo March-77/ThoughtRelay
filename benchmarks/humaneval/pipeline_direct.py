@@ -1,4 +1,4 @@
-"""Direct single-agent baseline: one agent completes the function without a chain."""
+"""直接单 Agent 基线: 一个 Agent 无链式调用地完成函数。"""
 
 import time
 from typing import Any, Dict, List
@@ -89,7 +89,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on a list of HumanEval samples."""
+    """在 HumanEval 样本列表上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

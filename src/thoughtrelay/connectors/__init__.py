@@ -1,4 +1,4 @@
-"""THOUGHTRELAY engine connectors for model inference backends."""
+"""THOUGHTRELAY 引擎连接器，用于模型推理后端。"""
 
 from .base import EngineConnector
 
@@ -10,7 +10,7 @@ __all__ = [
     "OllamaConnector",
 ]
 
-# Lazy imports to avoid heavy dependencies at module level
+# 延迟导入，避免在模块级别引入重量级依赖
 def __getattr__(name: str):
     if name == "HuggingFaceConnector":
         from .huggingface import HuggingFaceConnector

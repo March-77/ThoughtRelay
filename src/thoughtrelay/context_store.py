@@ -1,17 +1,16 @@
-"""Thread-safe store for THOUGHTRELAYContext objects with TTL expiry.
+"""线程安全的 THOUGHTRELAYContext 存储，支持 TTL 过期。
 
-Provides the ad-hoc ``_latent_store: dict[str, THOUGHTRELAYContext]`` that every
-framework integration reinvents, as a proper SDK utility with TTL cleanup
-and thread safety.
+提供每个框架集成都在重新发明的 ``_latent_store: dict[str, THOUGHTRELAYContext]``，
+作为具有 TTL 清理和线程安全的正式 SDK 工具。
 
-Usage::
+用法::
 
     import thoughtrelay
 
     store = thoughtrelay.ContextStore(default_ttl=300)
     ctx = thoughtrelay.think("hello", model="Qwen/...")
     store.store("task-1", ctx)
-    ctx = store.get("task-1")   # None after TTL expires
+    ctx = store.get("task-1")   # TTL 过期后返回 None
 """
 
 import threading
@@ -25,7 +24,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class _Entry:
-    """Internal wrapper around a stored THOUGHTRELAYContext."""
+    """存储的 THOUGHTRELAYContext 的内部包装器。"""
 
     context: "THOUGHTRELAYContext"
     stored_at: float
@@ -37,13 +36,13 @@ class _Entry:
 
 
 class ContextStore:
-    """Thread-safe THOUGHTRELAYContext store with per-entry TTL.
+    """支持每个条目 TTL 的线程安全 THOUGHTRELAYContext 存储。
 
-    Default TTL is 300 s (5 min) — shorter than SessionManager's 1 hr
-    because tensor-backed contexts are memory-heavy.
+    默认 TTL 为 300 秒（5 分钟）——比 SessionManager 的 1 小时短，
+    因为基于张量的上下文占用大量内存。
 
-    Args:
-        default_ttl: Default time-to-live in seconds for stored entries.
+    参数:
+        default_ttl: 存储条目的默认生存时间（秒）。
     """
 
     def __init__(self, default_ttl: float = 300.0):
@@ -52,12 +51,12 @@ class ContextStore:
         self._default_ttl = default_ttl
 
     def store(self, key: str, context: "THOUGHTRELAYContext", ttl: Optional[float] = None) -> None:
-        """Store an THOUGHTRELAYContext under *key*, replacing any existing entry.
+        """在 *key* 下存储一个 THOUGHTRELAYContext，替换已有的条目。
 
-        Args:
-            key: Lookup key (e.g. task ID, session ID).
-            context: The THOUGHTRELAYContext to store.
-            ttl: Per-entry TTL in seconds.  ``None`` uses the store default.
+        参数:
+            key: 查找键（例如任务 ID、会话 ID）。
+            context: 要存储的 THOUGHTRELAYContext。
+            ttl: 每个条目的 TTL（秒）。``None`` 使用存储默认值。
         """
         entry = _Entry(
             context=context,
@@ -68,9 +67,9 @@ class ContextStore:
             self._entries[key] = entry
 
     def get(self, key: str) -> Optional["THOUGHTRELAYContext"]:
-        """Retrieve an THOUGHTRELAYContext by key, or ``None`` if missing/expired.
+        """按键获取一个 THOUGHTRELAYContext，如果缺失或已过期则返回 ``None``。
 
-        Expired entries are lazily removed on access.
+        过期的条目在访问时被惰性移除。
         """
         with self._lock:
             entry = self._entries.get(key)
@@ -82,17 +81,17 @@ class ContextStore:
             return entry.context
 
     def remove(self, key: str) -> bool:
-        """Remove an entry.  Returns ``True`` if it existed."""
+        """移除一个条目。如果条目存在则返回 ``True``。"""
         with self._lock:
             return self._entries.pop(key, None) is not None
 
     def clear(self) -> None:
-        """Remove all entries."""
+        """移除所有条目。"""
         with self._lock:
             self._entries.clear()
 
     def keys(self) -> List[str]:
-        """Return keys of all active (non-expired) entries."""
+        """返回所有活跃（未过期）条目的键。"""
         now = time.time()
         with self._lock:
             return [
@@ -101,15 +100,15 @@ class ContextStore:
             ]
 
     def __contains__(self, key: str) -> bool:
-        """Check if a non-expired entry exists for *key*."""
+        """检查 *key* 是否存在未过期的条目。"""
         return self.get(key) is not None
 
     def __len__(self) -> int:
-        """Number of active (non-expired) entries."""
+        """活跃（未过期）条目的数量。"""
         return self.active_count
 
     def cleanup_expired(self) -> int:
-        """Remove all expired entries.  Returns count removed."""
+        """移除所有过期条目。返回移除的数量。"""
         with self._lock:
             expired = [k for k, e in self._entries.items() if e.is_expired]
             for k in expired:
@@ -118,7 +117,7 @@ class ContextStore:
 
     @property
     def active_count(self) -> int:
-        """Number of active (non-expired) entries."""
+        """活跃（未过期）条目的数量。"""
         now = time.time()
         with self._lock:
             return sum(1 for e in self._entries.values() if now <= e.stored_at + e.ttl)

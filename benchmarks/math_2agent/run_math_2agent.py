@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""MATH 2-agent benchmark: Researcher -> Solver handoff on MATH-500.
+"""MATH 2-Agent 基准测试: MATH-500 上 Researcher -> Solver 交接。
 
 Tests the standard 2-agent delegation pattern on competition math problems
 for head-to-head comparison with GSM8K 2-agent results.
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/math_2agent/run_math_2agent.py --mode all --max_samples 10 --verbose
 
-    # Direct single-agent baseline only
+    # 仅直接单 Agent 基线
     python benchmarks/math_2agent/run_math_2agent.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/math_2agent/run_math_2agent.py --mode both --verbose
 
     # Cross-model rosetta mode
     python benchmarks/math_2agent/run_math_2agent.py --mode rosetta --model_name Qwen/Qwen2.5-1.5B-Instruct --model_b Qwen/Qwen2.5-0.5B-Instruct --verbose
 
-    # Filter by difficulty level
+    # 按难度级别筛选
     python benchmarks/math_2agent/run_math_2agent.py --mode all --max_level 3 --verbose
 """
 
@@ -25,11 +25,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -72,7 +72,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_dataset(max_samples: int, max_level: int = 5) -> list:
-    """Load MATH-500 test split from HuggingFace datasets."""
+    """从 HuggingFace datasets 加载 MATH-500 测试集。"""
     from datasets import load_dataset as hf_load_dataset
 
     print(f"Loading MATH-500 test split (max {max_samples} samples, level <= {max_level})...")
@@ -97,7 +97,7 @@ def load_dataset(max_samples: int, max_level: int = 5) -> list:
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run MATH 2-agent benchmark. Returns results dict."""
+    """运行 MATH 2-Agent 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -229,7 +229,7 @@ def run_benchmark(config: dict) -> dict:
             import torch
             torch.cuda.empty_cache()
 
-    # Print summary
+    # 打印摘要
     from benchmarks.math_2agent.evaluate import compute_accuracy, print_level_summary
     from benchmarks.shared.evaluate_common import print_summary, compute_stats, compute_agreement
 
@@ -243,7 +243,7 @@ def run_benchmark(config: dict) -> dict:
     if rosetta_results is not None:
         modes.append(("Rosetta", 13, rosetta_results))
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -263,13 +263,13 @@ def run_benchmark(config: dict) -> dict:
         agreement=agreement_data,
     )
 
-    # Print per-level and per-subject breakdowns
+    # 打印按级别和科目的详细分类
     for label, _, res in modes:
         if res:
             print(f"\n--- {label} Mode ---")
             print_level_summary(res)
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

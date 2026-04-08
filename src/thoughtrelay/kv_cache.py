@@ -1,9 +1,9 @@
-"""THOUGHTRELAY KV-cache serialization and deserialization.
+"""THOUGHTRELAY KV-cache 序列化与反序列化。
 
-Handles conversion between HuggingFace KV-cache formats (legacy tuple and
-DynamicCache) and flat byte representations for wire transfer.
+处理 HuggingFace KV-cache 格式（旧版元组和 DynamicCache）
+与扁平字节表示之间的转换，用于线路传输。
 
-Requires torch — this module uses lazy imports so the core SDK works without it.
+需要 torch —— 此模块使用延迟导入，因此核心 SDK 可以在不安装 torch 的情况下工作。
 """
 
 import struct
@@ -14,7 +14,7 @@ from .errors import DecodeError
 
 
 def _require_torch():
-    """Lazy import torch, raising a clear error if not available."""
+    """延迟导入 torch，如果不可用则抛出明确的错误。"""
     try:
         import torch
         return torch
@@ -24,14 +24,14 @@ def _require_torch():
         )
 
 
-# KVCacheHeader binary format: num_layers(I) + num_kv_heads(I) + head_dim(I) + seq_len(I) + dtype(B)
-# Version: this is KV-cache inner format v1.  If the layout needs to change,
-# add a kv_format_version field to the outer protobuf Metadata (non-breaking)
-# rather than changing this header (wire-breaking).
+# KVCacheHeader 二进制格式：num_layers(I) + num_kv_heads(I) + head_dim(I) + seq_len(I) + dtype(B)
+# 版本：这是 KV-cache 内部格式 v1。如果布局需要变更，
+# 应在外部 protobuf Metadata 中添加 kv_format_version 字段（非破坏性变更），
+# 而不是修改此头部（线路破坏性变更）。
 _KV_HEADER_FMT = "<IIIIB"
 _KV_HEADER_SIZE = struct.calcsize(_KV_HEADER_FMT)
 
-# dtype byte encoding
+# dtype 字节编码
 _DTYPE_BYTE = {
     "float32": 0,
     "float16": 1,
@@ -42,7 +42,7 @@ _BYTE_DTYPE = {v: k for k, v in _DTYPE_BYTE.items()}
 
 @dataclass
 class KVCacheHeader:
-    """Header describing the shape of a serialized KV-cache."""
+    """描述序列化 KV-cache 形状的头部。"""
 
     num_layers: int = 0
     num_kv_heads: int = 0
@@ -85,30 +85,30 @@ class KVCacheHeader:
 
 
 def serialize_kv_cache(past_key_values: Any) -> Tuple[bytes, KVCacheHeader]:
-    """Serialize a HuggingFace KV-cache to bytes.
+    """将 HuggingFace KV-cache 序列化为字节。
 
-    Handles both legacy tuple format and DynamicCache.
-    Layout: header + [K_l0][V_l0][K_l1][V_l1]... contiguous little-endian.
+    同时支持旧版元组格式和 DynamicCache。
+    布局：头部 + [K_l0][V_l0][K_l1][V_l1]... 连续的小端字节。
 
-    Each K/V tensor has shape [batch=1, num_kv_heads, seq_len, head_dim].
+    每个 K/V 张量的形状为 [batch=1, num_kv_heads, seq_len, head_dim]。
 
-    Args:
-        past_key_values: HuggingFace past_key_values (tuple or DynamicCache).
+    参数:
+        past_key_values: HuggingFace past_key_values（元组或 DynamicCache）。
 
-    Returns:
-        Tuple of (serialized bytes, KVCacheHeader).
+    返回:
+        (序列化字节, KVCacheHeader) 元组。
     """
     torch = _require_torch()
 
-    # Convert DynamicCache to legacy format if needed
+    # 如果需要，将 DynamicCache 转换为旧版格式
     layers = dynamic_cache_to_legacy(past_key_values)
 
     if not layers:
         raise ValueError("Empty KV-cache")
 
-    # Extract shape info from first layer
+    # 从第一层提取形状信息
     k0, v0 = layers[0]
-    # Shape: [batch, num_kv_heads, seq_len, head_dim]
+    # 形状：[batch, num_kv_heads, seq_len, head_dim]
     num_kv_heads = k0.shape[1]
     seq_len = k0.shape[2]
     head_dim = k0.shape[3]
@@ -122,14 +122,14 @@ def serialize_kv_cache(past_key_values: Any) -> Tuple[bytes, KVCacheHeader]:
         dtype=dtype_str,
     )
 
-    # Serialize all K/V tensors
+    # 序列化所有 K/V 张量
     parts = [header.to_bytes()]
     for k, v in layers:
-        # Squeeze batch dim, ensure contiguous, move to CPU
+        # 去除 batch 维度，确保连续，移至 CPU
         k_flat = k.squeeze(0).contiguous().cpu()
         v_flat = v.squeeze(0).contiguous().cpu()
-        # bfloat16 not supported by numpy — view as int16 (same 2-byte layout)
-        # to get raw bytes without any value conversion
+        # bfloat16 不被 numpy 支持 —— 视为 int16（相同的 2 字节布局）
+        # 以获取原始字节而无需任何值转换
         if k_flat.dtype == torch.bfloat16:
             k_flat = k_flat.view(torch.int16)
             v_flat = v_flat.view(torch.int16)
@@ -143,14 +143,14 @@ def deserialize_kv_cache(
     data: bytes,
     device: str = "cpu",
 ) -> Tuple[Tuple[Tuple[Any, Any], ...], KVCacheHeader]:
-    """Deserialize bytes back to a KV-cache tuple.
+    """将字节反序列化为 KV-cache 元组。
 
-    Args:
-        data: Serialized KV-cache bytes (including header).
-        device: Target device for tensors.
+    参数:
+        data: 序列化的 KV-cache 字节（包含头部）。
+        device: 张量的目标设备。
 
-    Returns:
-        Tuple of (past_key_values as legacy tuple, KVCacheHeader).
+    返回:
+        (旧版元组格式的 past_key_values, KVCacheHeader) 元组。
     """
     torch = _require_torch()
 
@@ -159,22 +159,22 @@ def deserialize_kv_cache(
 
     import numpy as np
 
-    # Compute size per K or V tensor in bytes
+    # 计算每个 K 或 V 张量的字节大小
     tensor_elements = header.num_kv_heads * header.seq_len * header.head_dim
     bytes_per_element = _DTYPE_SIZES.get(header.dtype, 2)
     tensor_bytes = tensor_elements * bytes_per_element
 
-    # For bfloat16: read as int16 via numpy, then view as bfloat16 in torch
+    # 对于 bfloat16：通过 numpy 读取为 int16，然后在 torch 中视为 bfloat16
     is_bfloat16 = header.dtype == "bfloat16"
     np_dtype = np.int16 if is_bfloat16 else np.dtype(header.dtype)
 
     layers: List[Tuple[Any, Any]] = []
     for _ in range(header.num_layers):
-        # Read K
+        # 读取 K
         k_data = data[offset:offset + tensor_bytes]
         offset += tensor_bytes
 
-        # Read V
+        # 读取 V
         v_data = data[offset:offset + tensor_bytes]
         offset += tensor_bytes
 
@@ -204,28 +204,28 @@ def deserialize_kv_cache(
 
 
 def dynamic_cache_to_legacy(past_key_values: Any) -> List[Tuple[Any, Any]]:
-    """Convert DynamicCache or legacy tuple to a list of (K, V) tuples.
+    """将 DynamicCache 或旧版元组转换为 (K, V) 元组列表。
 
-    Args:
-        past_key_values: HuggingFace past_key_values.
+    参数:
+        past_key_values: HuggingFace past_key_values。
 
-    Returns:
-        List of (key_tensor, value_tensor) per layer.
+    返回:
+        每层的 (key_tensor, value_tensor) 列表。
     """
-    # Check for DynamicCache (transformers >= 4.36)
+    # 检查 DynamicCache（transformers >= 4.36）
     try:
         from transformers.cache_utils import Cache
         if isinstance(past_key_values, Cache):
-            # transformers >= 5.x: iterate yields (key, value, ...) tuples
-            # transformers 4.x: had to_legacy_cache() method
+            # transformers >= 5.x：迭代产生 (key, value, ...) 元组
+            # transformers 4.x：有 to_legacy_cache() 方法
             if hasattr(past_key_values, 'to_legacy_cache'):
                 return list(past_key_values.to_legacy_cache())
-            # Use iteration: each layer yields (key, value, ...) tuple
+            # 使用迭代：每层产生 (key, value, ...) 元组
             return [(layer[0], layer[1]) for layer in past_key_values]
     except ImportError:
         pass
 
-    # Already a tuple/list of (K, V) pairs
+    # 已经是 (K, V) 对的元组/列表
     if isinstance(past_key_values, (tuple, list)):
         return [(layer[0], layer[1]) for layer in past_key_values]
 
@@ -235,16 +235,16 @@ def dynamic_cache_to_legacy(past_key_values: Any) -> List[Tuple[Any, Any]]:
 def legacy_to_dynamic_cache(
     past_key_values: Tuple[Tuple[Any, Any], ...],
 ) -> Any:
-    """Convert legacy tuple KV-cache to DynamicCache.
+    """将旧版元组 KV-cache 转换为 DynamicCache。
 
-    Args:
-        past_key_values: Tuple of (K, V) per layer.
+    参数:
+        past_key_values: 每层的 (K, V) 元组。
 
-    Returns:
-        DynamicCache instance.
+    返回:
+        DynamicCache 实例。
 
-    Raises:
-        ImportError: If transformers is not available.
+    异常:
+        ImportError: 如果 transformers 不可用。
     """
     try:
         from transformers.cache_utils import DynamicCache
@@ -254,11 +254,11 @@ def legacy_to_dynamic_cache(
             "Install with: pip install thoughtrelay[hf]"
         )
 
-    # transformers 4.x: from_legacy_cache class method
+    # transformers 4.x：from_legacy_cache 类方法
     if hasattr(DynamicCache, 'from_legacy_cache'):
         return DynamicCache.from_legacy_cache(past_key_values)
 
-    # transformers >= 5.x: constructor accepts iterable of (key, value) tuples
+    # transformers >= 5.x：构造函数接受 (key, value) 元组的可迭代对象
     return DynamicCache(past_key_values)
 
 
@@ -272,18 +272,18 @@ def estimate_kv_cache_size(
     seq_len: int,
     dtype: str = "float16",
 ) -> int:
-    """Estimate KV-cache size in bytes for bandwidth planning.
+    """估算 KV-cache 的字节大小，用于带宽规划。
 
-    Args:
-        num_layers: Number of transformer layers.
-        num_kv_heads: Number of KV attention heads.
-        head_dim: Dimension per attention head.
-        seq_len: Sequence length (number of tokens).
-        dtype: Data type string.
+    参数:
+        num_layers: Transformer 层数。
+        num_kv_heads: KV 注意力头数。
+        head_dim: 每个注意力头的维度。
+        seq_len: 序列长度（token 数量）。
+        dtype: 数据类型字符串。
 
-    Returns:
-        Estimated size in bytes.
+    返回:
+        估算的字节大小。
     """
     bytes_per_element = _DTYPE_SIZES.get(dtype, 2)
-    # 2 tensors (K+V) per layer, each [num_kv_heads, seq_len, head_dim]
+    # 每层 2 个张量（K+V），每个形状为 [num_kv_heads, seq_len, head_dim]
     return 2 * num_layers * num_kv_heads * seq_len * head_dim * bytes_per_element

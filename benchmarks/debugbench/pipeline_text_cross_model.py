@@ -84,7 +84,7 @@ def run_text_cross_model_pipeline(
         # --- Agent 2: Fixer on model B ---
         agent_t0 = time.perf_counter()
 
-        # Count context tokens — Detector's text re-tokenized by model B's tokenizer
+        # 计算上下文 token — Detector 的文本被模型 B 的 tokenizer 重新编码
         context_encoded = tokenizer_b(detector_text, add_special_tokens=False)
         context_token_count = len(context_encoded["input_ids"])
         total_context_tokens += context_token_count
@@ -164,7 +164,7 @@ def run_text_cross_model_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run cross-model text pipeline on a list of DebugBench samples."""
+    """在 DebugBench 样本列表上运行跨模型 text 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

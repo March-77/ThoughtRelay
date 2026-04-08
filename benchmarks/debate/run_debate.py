@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Debate benchmark: multi-round deliberation on StrategyQA.
+"""Debate 基准测试: StrategyQA 上的多轮审议。
 
 Topology: 3 agents x N rounds --> majority vote
 
@@ -8,7 +8,7 @@ across multiple rounds. Token savings compound per round since text
 mode must re-process the growing transcript.
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/debate/run_debate.py --mode all --max_samples 5 --verbose
 
     # Direct baseline only
@@ -22,11 +22,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -80,7 +80,7 @@ def load_dataset(max_samples: int) -> list:
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run Debate (StrategyQA) benchmark. Returns results dict."""
+    """运行 Debate (StrategyQA) 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -169,7 +169,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p, verbose=verbose,
         )
 
-    # Print summary
+    # 打印摘要
     from benchmarks.debate.evaluate import compute_accuracy, print_debate_summary
     from benchmarks.shared.evaluate_common import print_summary
 
@@ -194,7 +194,7 @@ def run_benchmark(config: dict) -> dict:
             print(f"\n--- {label} Mode ---")
             print_debate_summary(res, num_rounds)
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

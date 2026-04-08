@@ -89,7 +89,7 @@ def run_rosetta_pipeline(
                 input_ids, latent_steps=latent_steps, attention_mask=attention_mask,
             )
 
-            # Extract last hidden state via dummy forward pass with attention weights
+            # 通过带注意力权重的虚拟前向传递提取最后一个隐藏状态
             proj_t0 = time.perf_counter()
             past_len = get_past_length(past_kv)
             dummy_mask = torch.ones((1, past_len + 1), dtype=torch.long, device=device)

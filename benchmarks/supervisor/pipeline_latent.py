@@ -1,4 +1,4 @@
-"""Latent-mode pipeline for Supervisor benchmark: Router + Specialist via KV-cache.
+"""Supervisor 基准测试的 Latent 模式管道: 通过 KV-cache 的 Router + Specialist.
 
 Topology:
     Router --> select 1 of 4 Specialists --> Answer

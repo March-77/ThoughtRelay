@@ -1,4 +1,4 @@
-"""Rosetta-mode pipeline: 2-agent chain with cross-model projection.
+"""Rosetta 模式管道: 带跨模型投影的 2-Agent 链。
 
 Researcher runs on model A (latent steps -> extract hidden state -> project).
 Solver runs on model B (inject projected embedding -> generate answer).

@@ -1,12 +1,12 @@
-"""THOUGHTRELAY connector for llama.cpp via llama-cpp-python.
+"""THOUGHTRELAY 通过 llama-cpp-python 连接 llama.cpp 的连接器。
 
-Enables latent thinking and cross-model rosetta on GGUF models running
-on CPU or consumer GPUs. Uses llama.cpp's public C API
-(``llama_get_embeddings_ith`` for hidden state extraction,
-``batch.embd`` for embedding injection) via ctypes — no forks or
-custom builds required.
+在 GGUF 模型上启用隐式思考和跨模型 Rosetta Stone，
+运行在 CPU 或消费级 GPU 上。使用 llama.cpp 的公共 C API
+（``llama_get_embeddings_ith`` 用于隐藏状态提取，
+``batch.embd`` 用于嵌入注入），通过 ctypes 实现 — 无需
+fork 或自定义构建。
 
-Usage::
+用法::
 
     from thoughtrelay.connectors.llamacpp import LlamaCppConnector
 
@@ -16,7 +16,7 @@ Usage::
     context = connector.think("Analyze this problem", steps=10)
     answer = connector.generate("Solve step by step", context=context)
 
-Cross-model::
+跨模型::
 
     researcher = LlamaCppConnector.from_pretrained("qwen2-7b.gguf")
     solver = LlamaCppConnector.from_pretrained("llama3-3b.gguf")
@@ -24,7 +24,7 @@ Cross-model::
     answer = solver.generate("Solve it", context=context, source=researcher,
                              cross_model=True)
 
-Requires: ``pip install thoughtrelay[llamacpp]`` (installs llama-cpp-python)
+需要: ``pip install thoughtrelay[llamacpp]``（安装 llama-cpp-python）
 """
 
 import logging
@@ -42,11 +42,11 @@ except ImportError:
 
 
 class LlamaCppConnector(EngineConnector):
-    """THOUGHTRELAY connector for llama.cpp GGUF models.
+    """THOUGHTRELAY 用于 llama.cpp GGUF 模型的连接器。
 
-    Supports same-model latent thinking (via ``embeddings=True`` +
-    ``llama_get_embeddings_ith``) and cross-model rosetta projection.
-    Models run on CPU or GPU via llama-cpp-python.
+    支持同模型隐式思考（通过 ``embeddings=True`` +
+    ``llama_get_embeddings_ith``）和跨模型 Rosetta Stone 投影。
+    模型通过 llama-cpp-python 在 CPU 或 GPU 上运行。
     """
 
     can_think = True
@@ -73,8 +73,8 @@ class LlamaCppConnector(EngineConnector):
         self._n_gpu_layers = n_gpu_layers
         self._init_kwargs = kwargs
 
-        # Load model with embedding=True to enable hidden state extraction
-        # via llama_get_embeddings_ith (no cb_eval needed).
+        # 以 embedding=True 加载模型以启用隐藏状态提取
+        # 通过 llama_get_embeddings_ith（无需 cb_eval）。
         self._model = llama_cpp.Llama(
             model_path=model_path,
             n_ctx=n_ctx,
@@ -84,7 +84,7 @@ class LlamaCppConnector(EngineConnector):
             **kwargs,
         )
 
-        # Extract model identity
+        # 提取模型身份
         self._n_embd = self._model.n_embd()
         self._n_vocab = self._model.n_vocab()
         self._n_layer = None
@@ -111,16 +111,16 @@ class LlamaCppConnector(EngineConnector):
         verbose: bool = False,
         **kwargs: Any,
     ) -> "LlamaCppConnector":
-        """Load a GGUF model for latent communication.
+        """加载 GGUF 模型用于隐式通信。
 
-        Args:
-            model_path: Path to the GGUF model file.
-            n_ctx: Context window size (default: 4096).
-            n_gpu_layers: Number of layers to offload to GPU (-1 = all).
-            verbose: Enable llama.cpp logging.
+        参数:
+            model_path: GGUF 模型文件路径。
+            n_ctx: 上下文窗口大小（默认: 4096）。
+            n_gpu_layers: 卸载到 GPU 的层数（-1 = 全部）。
+            verbose: 启用 llama.cpp 日志。
 
-        Returns:
-            A LlamaCppConnector instance.
+        返回:
+            LlamaCppConnector 实例。
         """
         return cls(
             model_path=model_path,
@@ -136,19 +136,19 @@ class LlamaCppConnector(EngineConnector):
         steps: int = 10,
         **kwargs: Any,
     ) -> Any:
-        """Run N latent thinking steps and return an THOUGHTRELAYContext.
+        """运行 N 步隐式思考并返回 THOUGHTRELAYContext。
 
-        Creates a context with ``embeddings=True`` (no cb_eval needed).
-        Hidden states are extracted via ``llama_get_embeddings_ith(-1)``
-        after each decode. The context is kept alive so generate() can
-        decode the solver prompt directly onto the enriched KV-cache.
+        创建一个带有 ``embeddings=True`` 的上下文（无需 cb_eval）。
+        隐藏状态在每次解码后通过 ``llama_get_embeddings_ith(-1)``
+        提取。上下文保持活跃，以便 generate() 可以直接
+        在丰富的 KV-cache 上解码求解器 prompt。
 
-        Args:
-            prompt: The input prompt.
-            steps: Number of latent thinking steps (default: 10).
+        参数:
+            prompt: 输入 prompt。
+            steps: 隐式思考步数（默认: 10）。
 
-        Returns:
-            THOUGHTRELAYContext containing the enriched hidden state and live context.
+        返回:
+            包含丰富隐藏状态和活跃上下文的 THOUGHTRELAYContext。
         """
         import ctypes
 
@@ -161,12 +161,11 @@ class LlamaCppConnector(EngineConnector):
         model_ptr = self._model._model.model
         n_embd = self._n_embd
 
-        # Create context with embeddings=True — gives us hidden states
-        # via llama_get_embeddings_ith without cb_eval (which corrupts
-        # the context and breaks generation).
+        # 创建带有 embeddings=True 的上下文 — 通过 llama_get_embeddings_ith
+        # 获取隐藏状态，无需 cb_eval（cb_eval 会破坏上下文并中断生成）。
         ctx_params = lc.llama_context_default_params()
         ctx_params.n_ctx = self._n_ctx
-        ctx_params.n_batch = self._n_ctx  # Must fit full prompt in one decode
+        ctx_params.n_batch = self._n_ctx  # 必须在一次解码中容纳完整 prompt
         ctx_params.embeddings = True
 
         think_ctx = lc.llama_new_context_with_model(model_ptr, ctx_params)
@@ -174,12 +173,12 @@ class LlamaCppConnector(EngineConnector):
             logger.warning("think(): Failed to create context")
             return None
 
-        # Apply chat template and tokenize. Without the template,
-        # instruct models don't know when to start/stop generating.
+        # 应用聊天模板并分词。没有模板时，
+        # 指令模型不知道何时开始/停止生成。
         tokens = self._apply_chat_template(prompt)
         n_tokens = len(tokens)
 
-        # Step 0: Initial forward pass on prompt tokens
+        # 步骤 0：对 prompt token 的初始前向传播
         batch = lc.llama_batch_init(n_tokens, 0, 1)
         try:
             for i, tok in enumerate(tokens):
@@ -198,14 +197,14 @@ class LlamaCppConnector(EngineConnector):
         finally:
             lc.llama_batch_free(batch)
 
-        # Extract hidden state via embeddings API (no cb_eval)
+        # 通过嵌入 API 提取隐藏状态（无需 cb_eval）
         hidden = self._get_embeddings(lc, think_ctx, n_embd)
         if hidden is None:
             logger.warning("think(): llama_get_embeddings_ith returned NULL")
             lc.llama_free(think_ctx)
             return None
 
-        # Load embedding weights from GGUF for projection (cached, numpy)
+        # 从 GGUF 加载嵌入权重用于投影（缓存，numpy）
         embed_weight, target_norm = self._get_embed_weight()
         if target_norm is None:
             target_norm = float(np.linalg.norm(hidden, axis=-1).mean())
@@ -213,9 +212,9 @@ class LlamaCppConnector(EngineConnector):
         n_past = n_tokens
         steps_completed = 0
 
-        # Steps 1..N: latent thinking loop
+        # 步骤 1..N：隐式思考循环
         for step in range(steps):
-            # Project hidden state back to embedding space
+            # 将隐藏状态投影回嵌入空间
             if embed_weight is not None:
                 projected = project_to_embedding_space(
                     hidden, embed_weight, temperature=1.0,
@@ -227,7 +226,7 @@ class LlamaCppConnector(EngineConnector):
                 projected.squeeze(axis=0), dtype=np.float32,
             )
 
-            # Inject via batch.embd
+            # 通过 batch.embd 注入
             emb_batch = lc.llama_batch_init(1, n_embd, 1)
             try:
                 ctypes.memmove(
@@ -251,7 +250,7 @@ class LlamaCppConnector(EngineConnector):
             n_past += 1
             steps_completed += 1
 
-            # Extract new hidden state
+            # 提取新的隐藏状态
             new_hidden = self._get_embeddings(lc, think_ctx, n_embd)
             if new_hidden is not None:
                 hidden = new_hidden
@@ -272,9 +271,9 @@ class LlamaCppConnector(EngineConnector):
         context._llamacpp_ctx = think_ctx
         context._llamacpp_n_past = n_past
 
-        # Register destructor so the C context is freed even if
-        # generate() is never called. Detached in generate() paths
-        # that free the context themselves to avoid double-free.
+        # 注册析构器，确保即使 generate() 从未被调用，
+        # C 上下文也能被释放。在自行释放上下文的 generate()
+        # 路径中会分离析构器以避免双重释放。
         context._llamacpp_finalizer = weakref.finalize(
             context, LlamaCppConnector._free_ctx, think_ctx,
         )
@@ -287,23 +286,22 @@ class LlamaCppConnector(EngineConnector):
         return context
 
     def _apply_chat_template(self, prompt: str) -> list:
-        """Apply the model's own chat template and tokenize.
+        """应用模型自有的聊天模板并分词。
 
-        Reads the Jinja2 chat template from GGUF metadata and renders
-        it with the prompt. This is model-agnostic — any model with a
-        ``tokenizer.chat_template`` in its GGUF file works automatically
-        (ChatML, Llama 3, Mistral, Gemma, Phi, etc.).
+        从 GGUF 元数据中读取 Jinja2 聊天模板并用 prompt 渲染。
+        这是模型无关的 — 任何在其 GGUF 文件中有
+        ``tokenizer.chat_template`` 的模型都可以自动工作
+        （ChatML、Llama 3、Mistral、Gemma、Phi 等）。
 
-        Falls back to ChatML only if no template is found or rendering
-        fails.
+        如果找不到模板或渲染失败，则回退到 ChatML。
         """
         template_str = self._get_chat_template()
 
         if template_str:
             try:
-                # Empty system message suppresses model-specific defaults
-                # (e.g., "You are Qwen...") that add noise to the KV-cache
-                # and hurt latent thinking quality.
+                # 空系统消息抑制模型特定的默认值
+                #（例如 "You are Qwen..."），这些默认值会给 KV-cache
+                # 添加噪声并损害隐式思考质量。
                 messages = [
                     {"role": "system", "content": ""},
                     {"role": "user", "content": prompt},
@@ -316,7 +314,7 @@ class LlamaCppConnector(EngineConnector):
             except Exception as e:
                 logger.debug("Chat template rendering failed: %s", e)
 
-        # Last resort fallback: ChatML (most common instruct format)
+        # 最后的回退方案：ChatML（最常见的指令格式）
         formatted = (
             f"<|im_start|>user\n{prompt}<|im_end|>\n"
             f"<|im_start|>assistant\n"
@@ -324,9 +322,9 @@ class LlamaCppConnector(EngineConnector):
         return self._tokenize_with_special(formatted)
 
     def _get_chat_template(self) -> Optional[str]:
-        """Read the Jinja2 chat template from GGUF metadata.
+        """从 GGUF 元数据中读取 Jinja2 聊天模板。
 
-        Returns None if no template is found.
+        如果未找到模板则返回 None。
         """
         if hasattr(self, "_cached_chat_template"):
             return self._cached_chat_template
@@ -347,19 +345,19 @@ class LlamaCppConnector(EngineConnector):
         messages: list,
         add_generation_prompt: bool = True,
     ) -> Optional[str]:
-        """Render a Jinja2 chat template with messages.
+        """用消息渲染 Jinja2 聊天模板。
 
-        Uses the same rendering approach as HuggingFace tokenizers and
-        llama-cpp-python. Jinja2 is a transitive dependency of both
-        torch and transformers, so it's always available.
+        使用与 HuggingFace tokenizers 和 llama-cpp-python 相同的
+        渲染方式。Jinja2 是 torch 和 transformers 的传递依赖，
+        因此始终可用。
 
-        Args:
-            template_str: Jinja2 template from GGUF metadata.
-            messages: List of ``{"role": ..., "content": ...}`` dicts.
-            add_generation_prompt: Append assistant turn start marker.
+        参数:
+            template_str: 来自 GGUF 元数据的 Jinja2 模板。
+            messages: ``{"role": ..., "content": ...}`` 字典列表。
+            add_generation_prompt: 追加助手轮开始标记。
 
-        Returns:
-            Rendered prompt string, or None on failure.
+        返回:
+            渲染后的 prompt 字符串，失败时返回 None。
         """
         try:
             from jinja2 import BaseLoader, Environment
@@ -368,7 +366,7 @@ class LlamaCppConnector(EngineConnector):
                 loader=BaseLoader(),
                 keep_trailing_newline=True,
             )
-            # Some templates call raise_exception for validation
+            # 某些模板调用 raise_exception 进行验证
             env.globals["raise_exception"] = lambda msg: (_ for _ in ()).throw(
                 ValueError(msg),
             )
@@ -376,7 +374,7 @@ class LlamaCppConnector(EngineConnector):
             return tmpl.render(
                 messages=messages,
                 add_generation_prompt=add_generation_prompt,
-                bos_token="",  # BOS handled by tokenize(add_bos=True)
+                bos_token="",  # BOS 由 tokenize(add_bos=True) 处理
                 eos_token="",
             )
         except ImportError:
@@ -384,10 +382,10 @@ class LlamaCppConnector(EngineConnector):
             return None
 
     def _tokenize_with_special(self, text: str) -> list:
-        """Tokenize text, recognizing special tokens like <|im_start|>.
+        """分词文本，识别如 <|im_start|> 等特殊 token。
 
-        Tries ``special=True`` first (newer llama-cpp-python), falling
-        back to without it for older versions.
+        先尝试 ``special=True``（较新的 llama-cpp-python），
+        对于旧版本回退到不使用该参数。
         """
         try:
             return self._model.tokenize(
@@ -400,9 +398,9 @@ class LlamaCppConnector(EngineConnector):
 
     @staticmethod
     def _get_embeddings(lc: Any, ctx: Any, n_embd: int) -> Any:
-        """Extract hidden state from context via llama_get_embeddings_ith.
+        """通过 llama_get_embeddings_ith 从上下文中提取隐藏状态。
 
-        Returns numpy array of shape [1, n_embd] (float32).
+        返回形状为 [1, n_embd]（float32）的 numpy 数组。
         """
         import ctypes
 
@@ -429,34 +427,34 @@ class LlamaCppConnector(EngineConnector):
         top_p: float = 0.95,
         **kwargs: Any,
     ) -> str:
-        """Generate text, optionally using latent context.
+        """生成文本，可选地使用隐式上下文。
 
-        When ``context`` has a live llama_context (from think()), the
-        solver prompt is decoded directly onto the enriched KV-cache.
-        The model attends to all prompt tokens + all N latent step
-        positions, matching the HuggingFace connector's behavior.
+        当 ``context`` 具有活跃的 llama_context（来自 think()）时，
+        求解器 prompt 直接解码到丰富的 KV-cache 上。
+        模型关注所有 prompt token + 所有 N 个隐式步骤位置，
+        匹配 HuggingFace 连接器的行为。
 
-        For cross-model or deserialized contexts (no live context),
-        falls back to single-embedding injection via batch.embd.
+        对于跨模型或反序列化的上下文（无活跃上下文），
+        回退到通过 batch.embd 的单嵌入注入。
 
-        Args:
-            prompt: The input prompt.
-            context: THOUGHTRELAYContext from a prior think() call.
-            source: Source connector for cross-model rosetta.
-            cross_model: Enable cross-model projection.
-            max_tokens: Maximum tokens to generate.
-            max_new_tokens: Alias for max_tokens (ABC compatibility).
-            temperature: Sampling temperature.
-            top_p: Nucleus sampling threshold.
+        参数:
+            prompt: 输入 prompt。
+            context: 先前 think() 调用产生的 THOUGHTRELAYContext。
+            source: 跨模型 Rosetta Stone 的源连接器。
+            cross_model: 启用跨模型投影。
+            max_tokens: 最大生成 token 数。
+            max_new_tokens: max_tokens 的别名（ABC 兼容性）。
+            temperature: 采样温度。
+            top_p: 核采样阈值。
 
-        Returns:
-            Generated text string.
+        返回:
+            生成的文本字符串。
         """
-        # ABC compatibility: max_new_tokens takes precedence
+        # ABC 兼容性：max_new_tokens 优先
         if max_new_tokens is not None:
             max_tokens = max_new_tokens
 
-        # If no context, just generate normally
+        # 如果没有上下文，正常生成
         if context is None:
             output = self._model(
                 prompt,
@@ -466,15 +464,15 @@ class LlamaCppConnector(EngineConnector):
             )
             return output["choices"][0]["text"]
 
-        # Check for a live think context (same-model, from think())
+        # 检查活跃的 think 上下文（同模型，来自 think()）
         think_ctx = getattr(context, "_llamacpp_ctx", None)
         if think_ctx is not None and not cross_model:
             return self._generate_on_think_ctx(
                 prompt, context, max_tokens, temperature, top_p,
             )
 
-        # Fallback: cross-model or no live context — use embedding injection.
-        # Free the C context if present (not used by this path).
+        # 回退：跨模型或无活跃上下文 — 使用嵌入注入。
+        # 如果存在 C 上下文则释放（此路径不使用它）。
         self._release_ctx(context)
 
         hidden = getattr(context, "last_hidden_state", None)
@@ -502,12 +500,12 @@ class LlamaCppConnector(EngineConnector):
         temperature: float,
         top_p: float,
     ) -> str:
-        """Generate on the live think context's enriched KV-cache.
+        """在活跃的 think 上下文的丰富 KV-cache 上生成。
 
-        Decodes the solver prompt tokens directly onto the think context
-        (which has all prompt + latent step KV entries), then runs
-        autoregressive generation. The model attends to the full
-        enriched context. Frees the think context when done.
+        将求解器 prompt token 直接解码到 think 上下文
+        （其中包含所有 prompt + 隐式步骤 KV 条目），
+        然后运行自回归生成。模型关注完整的丰富上下文。
+        完成后释放 think 上下文。
         """
         from llama_cpp import llama_cpp as lc
 
@@ -515,10 +513,10 @@ class LlamaCppConnector(EngineConnector):
         n_past = context._llamacpp_n_past
 
         try:
-            # If the solver prompt is different from the think prompt,
-            # decode it onto the think context so the model can attend
-            # to both. If same prompt (or empty), skip — the KV-cache
-            # already has everything we need.
+            # 如果求解器 prompt 与 think prompt 不同，
+            # 将其解码到 think 上下文，以便模型能同时关注两者。
+            # 如果 prompt 相同（或为空），跳过 — KV-cache
+            # 已包含我们需要的一切。
             n_cur = n_past
 
             if prompt:
@@ -542,11 +540,10 @@ class LlamaCppConnector(EngineConnector):
                         lc.llama_batch_free(batch)
                     n_cur = n_past + len(tokens)
 
-            # Autoregressive generation with both token ID and text-based
-            # stop detection. Token ID catches EOS/<|im_end|> when the model
-            # emits them as special tokens. Text-based catches the common
-            # case where quantized/small models hallucinate multi-turn
-            # continuations (e.g., bare "Human:" without ChatML markers).
+            # 使用 token ID 和文本双重停止检测的自回归生成。
+            # Token ID 捕获 EOS/<|im_end|>（当模型以特殊 token 形式发出时）。
+            # 文本检测捕获常见情况：量化/小模型产生多轮幻觉
+            # 延续（例如，没有 ChatML 标记的裸 "Human:"）。
             sampler = self._make_sampler(lc, temperature, top_p)
             next_batch = lc.llama_batch_init(1, 0, 1)
             stop_tokens = self._get_stop_tokens()
@@ -563,7 +560,7 @@ class LlamaCppConnector(EngineConnector):
                         stopped = True
                         break
 
-                    # Detokenize incrementally for text-based stop check
+                    # 增量解码用于基于文本的停止检查
                     try:
                         piece = self._model.detokenize(
                             [token_id], special=True,
@@ -574,12 +571,12 @@ class LlamaCppConnector(EngineConnector):
                         ).decode("utf-8", errors="replace")
                     generated_text += piece
 
-                    # Check stop strings in recent text
+                    # 检查最近文本中的停止字符串
                     if stop_strings:
                         tail = generated_text[-64:]
                         for ss in stop_strings:
                             if ss in tail:
-                                # Truncate at the stop string
+                                # 在停止字符串处截断
                                 idx = generated_text.rfind(ss)
                                 if idx >= 0:
                                     generated_text = generated_text[:idx]
@@ -611,7 +608,7 @@ class LlamaCppConnector(EngineConnector):
             return generated_text
 
         finally:
-            # Detach the destructor before manual free to avoid double-free
+            # 在手动释放前分离析构器以避免双重释放
             finalizer = getattr(context, "_llamacpp_finalizer", None)
             if finalizer:
                 finalizer.detach()
@@ -626,15 +623,15 @@ class LlamaCppConnector(EngineConnector):
         temperature: float,
         top_p: float,
     ) -> str:
-        """Generate text with a prepended embedding via batch.embd.
+        """通过 batch.embd 使用前置嵌入生成文本。
 
-        Creates a dedicated context (not shared with the model's
-        internal context) so concurrent calls don't corrupt state.
+        创建一个专用上下文（不与模型的内部上下文共享），
+        以便并发调用不会破坏状态。
 
-        Pipeline:
-        1. Inject embedding as position 0 via batch.embd
-        2. Decode prompt tokens at positions 1..L
-        3. Autoregressive generation from position L+1
+        流程:
+        1. 通过 batch.embd 在位置 0 注入嵌入
+        2. 在位置 1..L 解码 prompt token
+        3. 从位置 L+1 开始自回归生成
         """
         import ctypes
         import numpy as np
@@ -643,7 +640,7 @@ class LlamaCppConnector(EngineConnector):
         model_ptr = self._model._model.model
         n_embd = self._n_embd
 
-        # Ensure embedding is float32 numpy [n_embd]
+        # 确保嵌入为 float32 numpy [n_embd]
         if hasattr(embedding, "numpy"):
             emb_np = embedding.detach().cpu().float().numpy()
         else:
@@ -659,8 +656,8 @@ class LlamaCppConnector(EngineConnector):
             )
             return output["choices"][0]["text"]
 
-        # Create a dedicated context to avoid corrupting the model's
-        # internal context. Freed in the finally block below.
+        # 创建专用上下文以避免破坏模型的内部上下文。
+        # 在下面的 finally 块中释放。
         ctx_params = llama_cpp.llama_context_default_params()
         ctx_params.n_ctx = self._n_ctx
         ctx_params.n_batch = self._n_ctx
@@ -673,7 +670,7 @@ class LlamaCppConnector(EngineConnector):
             return output["choices"][0]["text"]
 
         try:
-            # Step 1: Inject embedding at position 0 via batch.embd
+            # 步骤 1：通过 batch.embd 在位置 0 注入嵌入
             emb_batch = llama_cpp.llama_batch_init(1, n_embd, 1)
             try:
                 ctypes.memmove(
@@ -685,7 +682,7 @@ class LlamaCppConnector(EngineConnector):
                 emb_batch.pos[0] = 0
                 emb_batch.seq_id[0][0] = 0
                 emb_batch.n_seq_id[0] = 1
-                emb_batch.logits[0] = 0  # No logits needed for prefix
+                emb_batch.logits[0] = 0  # 前缀不需要 logits
 
                 rc = llama_cpp.llama_decode(ctx, emb_batch)
                 if rc != 0:
@@ -699,7 +696,7 @@ class LlamaCppConnector(EngineConnector):
             finally:
                 llama_cpp.llama_batch_free(emb_batch)
 
-            # Step 2: Decode prompt tokens at positions 1..L
+            # 步骤 2：在位置 1..L 解码 prompt token
             tokens = self._apply_chat_template(prompt)
             n_prompt = len(tokens)
 
@@ -707,7 +704,7 @@ class LlamaCppConnector(EngineConnector):
             try:
                 for i, tok in enumerate(tokens):
                     tok_batch.token[i] = tok
-                    tok_batch.pos[i] = i + 1  # offset by 1 for embedding prefix
+                    tok_batch.pos[i] = i + 1  # 为嵌入前缀偏移 1
                     tok_batch.seq_id[i][0] = 0
                     tok_batch.n_seq_id[i] = 1
                     tok_batch.logits[i] = 1 if i == n_prompt - 1 else 0
@@ -720,9 +717,9 @@ class LlamaCppConnector(EngineConnector):
             finally:
                 llama_cpp.llama_batch_free(tok_batch)
 
-            # Step 3: Autoregressive generation with text-based stop detection
+            # 步骤 3：使用基于文本的停止检测进行自回归生成
             sampler = self._make_sampler(llama_cpp, temperature, top_p)
-            n_cur = 1 + n_prompt  # current position (1 embd + L prompt)
+            n_cur = 1 + n_prompt  # 当前位置（1 embd + L prompt）
             stop_tokens = self._get_stop_tokens()
             stop_strings = self._get_stop_strings()
             generated_text = ""
@@ -786,31 +783,31 @@ class LlamaCppConnector(EngineConnector):
             llama_cpp.llama_free(ctx)
 
     def _get_stop_tokens(self) -> set:
-        """Get the set of token IDs that should stop generation.
+        """获取应停止生成的 token ID 集合。
 
-        Includes EOS and chat template end markers (<|im_end|> for ChatML,
-        </s> for Llama, <|eot_id|> for Llama 3). Without these, the model
-        generates past the answer into fake multi-turn conversations.
+        包括 EOS 和聊天模板结束标记（ChatML 的 <|im_end|>、
+        Llama 的 </s>、Llama 3 的 <|eot_id|>）。没有这些标记，
+        模型会在答案之后继续生成虚假的多轮对话。
 
-        Uses safe Python-level APIs only (no direct ctypes C calls) to
-        avoid segfaults across llama-cpp-python versions:
-        1. GGUF metadata lookup for eot_token_id
-        2. tokenize(..., special=True) on newer llama-cpp-python
-        3. detokenize scan over tail of vocabulary
+        仅使用安全的 Python 级 API（无直接 ctypes C 调用），
+        以避免跨 llama-cpp-python 版本的段错误：
+        1. 从 GGUF 元数据查找 eot_token_id
+        2. 在较新的 llama-cpp-python 上使用 tokenize(..., special=True)
+        3. 对词表尾部进行 detokenize 扫描
 
-        Results are cached after first call.
+        首次调用后结果会被缓存。
         """
         if hasattr(self, "_cached_stop_tokens"):
             return self._cached_stop_tokens
 
         stops = set()
 
-        # Always include EOS
+        # 始终包含 EOS
         eos = self._model.token_eos()
         if eos >= 0:
             stops.add(eos)
 
-        # Strategy 1: read eot_token_id from GGUF metadata (safest)
+        # 策略 1：从 GGUF 元数据读取 eot_token_id（最安全）
         meta = self._model.metadata or {}
         for key, val in meta.items():
             if "eot_token_id" in key:
@@ -822,11 +819,11 @@ class LlamaCppConnector(EngineConnector):
                 except (ValueError, TypeError):
                     pass
 
-        # Strategy 2: derive stop markers from chat template, then tokenize
-        # This is model-agnostic — works for any model with a template.
-        stop_markers = self._get_stop_strings()  # template-derived
+        # 策略 2：从聊天模板派生停止标记，然后分词
+        # 这是模型无关的 — 适用于任何有模板的模型。
+        stop_markers = self._get_stop_strings()  # 从模板派生
         for marker in stop_markers:
-            # Only try to tokenize special-token-shaped markers
+            # 仅尝试分词特殊 token 形状的标记
             if not (marker.startswith("<|") or marker.startswith("[/")):
                 continue
             try:
@@ -841,9 +838,9 @@ class LlamaCppConnector(EngineConnector):
             except (TypeError, AttributeError):
                 pass
 
-        # Strategy 3: detokenize scan over tail of vocabulary
-        # Only if strategies 1-2 found nothing beyond EOS.
-        # Uses template-derived markers as the search target.
+        # 策略 3：对词表尾部进行 detokenize 扫描
+        # 仅在策略 1-2 除 EOS 外未找到任何结果时使用。
+        # 使用模板派生的标记作为搜索目标。
         if len(stops) <= 1:
             search_strings = {
                 m for m in stop_markers
@@ -876,15 +873,13 @@ class LlamaCppConnector(EngineConnector):
         return stops
 
     def _get_stop_strings(self) -> list:
-        """Get text-based stop strings for generation.
+        """获取基于文本的生成停止字符串。
 
-        Derives stop strings from the model's chat template by rendering
-        a sample conversation and extracting the markers that appear
-        between/after turns. Falls back to generic patterns if no
-        template is available.
+        通过渲染示例对话从模型的聊天模板派生停止字符串，
+        并提取轮次之间/之后出现的标记。如果没有可用模板，
+        回退到通用模式。
 
-        This is model-agnostic — new model families with custom
-        templates work automatically.
+        这是模型无关的 — 具有自定义模板的新模型系列会自动工作。
         """
         if hasattr(self, "_cached_stop_strings"):
             return self._cached_stop_strings
@@ -896,18 +891,17 @@ class LlamaCppConnector(EngineConnector):
             stops = self._extract_stop_strings_from_template(template_str)
 
         if not stops:
-            # Generic fallback when no template or extraction fails
+            # 没有模板或提取失败时的通用回退
             stops = ["<|im_end|>", "</s>"]
 
-        # Universal stop strings: common model behaviors that can't be
-        # derived from chat templates. <|endoftext|> is emitted by many
-        # models (Qwen, GPT-family) as the actual stop signal even when
-        # the chat template uses different markers.
-        for universal in ["<|endoftext|>"]:
+        # 通用停止字符串：无法从聊天模板派生的常见模型行为。
+        #  由许多模型（Qwen、GPT 系列）作为实际停止信号发出，
+        # 即使聊天模板使用不同的标记。
+        for universal in [""]:
             if universal not in stops:
                 stops.append(universal)
 
-        # Always add multi-turn hallucination guards
+        # 始终添加多轮幻觉防护
         stops.extend(["\nHuman:", "\nUser:"])
 
         logger.info("Stop strings: %s", stops)
@@ -916,20 +910,19 @@ class LlamaCppConnector(EngineConnector):
 
     @staticmethod
     def _extract_stop_strings_from_template(template_str: str) -> list:
-        """Extract end-of-turn markers from a chat template.
+        """从聊天模板中提取轮次结束标记。
 
-        Renders a sample two-turn conversation with sentinel content,
-        then extracts the text between the assistant's response and the
-        next user turn. These markers are what the model should emit
-        to signal end-of-generation.
+        渲染一个包含哨兵内容的示例两轮对话，
+        然后提取助手回复与下一个用户轮次之间的文本。
+        这些标记是模型应发出以表示生成结束的信号。
 
-        Returns a list of stop strings, or empty list on failure.
+        返回停止字符串列表，失败时返回空列表。
         """
         try:
             sentinel = "SENTINEL_RESPONSE_TEXT"
-            # Render: user → assistant(sentinel) → user
-            # The text between sentinel and the second user message
-            # contains the end-of-turn markers.
+            # 渲染: user → assistant(sentinel) → user
+            # sentinel 与第二个用户消息之间的文本
+            # 包含轮次结束标记。
             messages = [
                 {"role": "user", "content": "Hello"},
                 {"role": "assistant", "content": sentinel},
@@ -941,21 +934,21 @@ class LlamaCppConnector(EngineConnector):
             if not full or sentinel not in full:
                 return []
 
-            # Also render just user + generation prompt to find the
-            # start-of-assistant marker (for detecting new turns)
+            # 同时渲染仅 user + generation prompt 以找到
+            # 助手开始标记（用于检测新轮次）
             gen_prompt = LlamaCppConnector._render_chat_template(
                 template_str,
                 [{"role": "user", "content": "Hello"}],
                 add_generation_prompt=True,
             )
 
-            # Extract: everything after sentinel up to "World"
+            # 提取：sentinel 之后到 "World" 之前的所有内容
             after_sentinel = full.split(sentinel, 1)[1]
             before_next_user = after_sentinel.split("World", 1)[0]
-            # This contains end-of-turn markers + next-turn prefix
+            # 包含轮次结束标记 + 下一轮前缀
 
             stops = []
-            # Extract individual special token patterns (<|...|>, [/INST], etc.)
+            # 提取单个特殊 token 模式 (<|...|>, [/INST] 等)
             import re
             special_tokens = re.findall(
                 r"<\|[^|]+\|>|\[/?[A-Z]+\]|</s>", before_next_user,
@@ -964,7 +957,7 @@ class LlamaCppConnector(EngineConnector):
                 if tok not in stops:
                     stops.append(tok)
 
-            # Also add the start-of-next-turn marker if we can find it
+            # 如果能找到，也添加下一轮开始的标记
             if gen_prompt:
                 after_hello = gen_prompt.split("Hello", 1)
                 if len(after_hello) > 1:
@@ -972,8 +965,8 @@ class LlamaCppConnector(EngineConnector):
                         r"<\|[^|]+\|>|\[/?[A-Z]+\]|</s>",
                         after_hello[1],
                     )
-                    # The last special token before generation is the
-                    # start-of-assistant marker — stop if we see it mid-gen
+                    # 生成前最后一个特殊 token 是助手开始标记 —
+                    # 如果在生成过程中看到它则停止
                     for tok in turn_markers:
                         if tok not in stops:
                             stops.append(tok)
@@ -983,13 +976,13 @@ class LlamaCppConnector(EngineConnector):
             return []
 
     def _get_embed_weight(self) -> tuple:
-        """Get cached embedding weight matrix and target norm as numpy arrays.
+        """获取缓存的嵌入权重矩阵和目标范数作为 numpy 数组。
 
-        Extracts and dequantizes token_embd.weight from the GGUF file
-        on first call, then returns the cached version.
+        首次调用时从 GGUF 文件提取并反量化 token_embd.weight，
+        然后返回缓存版本。
 
-        Returns:
-            (embed_weight_np, target_norm_float) or (None, None) on failure.
+        返回:
+            (embed_weight_np, target_norm_float) 或失败时 (None, None)。
         """
         if hasattr(self, "_embed_weight_cache"):
             return self._embed_weight_cache
@@ -1008,7 +1001,7 @@ class LlamaCppConnector(EngineConnector):
 
     @staticmethod
     def _free_ctx(ctx: Any) -> None:
-        """Release a llama_context. Used as weakref.finalize callback."""
+        """释放 llama_context。用作 weakref.finalize 回调。"""
         if ctx is not None:
             try:
                 from llama_cpp import llama_cpp as lc
@@ -1018,7 +1011,7 @@ class LlamaCppConnector(EngineConnector):
 
     @staticmethod
     def _release_ctx(context: Any) -> None:
-        """Detach finalizer and free C context from an THOUGHTRELAYContext."""
+        """从 THOUGHTRELAYContext 分离析构器并释放 C 上下文。"""
         think_ctx = getattr(context, "_llamacpp_ctx", None)
         if think_ctx is None:
             return
@@ -1034,12 +1027,12 @@ class LlamaCppConnector(EngineConnector):
 
     @staticmethod
     def _make_sampler(lc: Any, temperature: float, top_p: float) -> Any:
-        """Create a sampler chain matching llama-cpp-python's behavior.
+        """创建匹配 llama-cpp-python 行为的采样器链。
 
-        When temperature=0, uses greedy sampling only (no top_k/top_p/dist).
-        This matches llama-cpp-python's _init_sampler which switches to
-        greedy for temp=0. Using temp(0)+dist(0) produces garbage due to
-        -inf logit handling in the softmax.
+        当 temperature=0 时，仅使用贪心采样（无 top_k/top_p/dist）。
+        这匹配 llama-cpp-python 的 _init_sampler 在 temp=0 时切换到
+        贪心模式。使用 temp(0)+dist(0) 会因 softmax 中的
+        -inf logit 处理而产生垃圾结果。
         """
         sampler_params = lc.llama_sampler_chain_default_params()
         sampler = lc.llama_sampler_chain_init(sampler_params)
@@ -1063,18 +1056,18 @@ class LlamaCppConnector(EngineConnector):
         return sampler
 
     def _project_rosetta(self, hidden: Any, source: "LlamaCppConnector") -> Any:
-        """Project hidden state from source to target model space.
+        """将隐藏状态从源模型空间投影到目标模型空间。
 
-        Extracts embedding weights from both GGUF files and uses
-        vocabulary-mediated projection (same algorithm as HuggingFace
-        connector). Requires the ``gguf`` package for dequantization.
+        从两个 GGUF 文件中提取嵌入权重并使用词表中介投影
+        （与 HuggingFace 连接器相同的算法）。
+        需要 ``gguf`` 包进行反量化。
 
-        Returns a numpy array.
+        返回 numpy 数组。
         """
         import numpy as np
         from ..rosetta.project import vocabulary_mediated_projection
 
-        # Use cached embed weights (numpy arrays) from both connectors
+        # 使用两个连接器的缓存嵌入权重（numpy 数组）
         tgt_weight, target_norm = self._get_embed_weight()
         src_weight, _ = source._get_embed_weight()
 
@@ -1100,7 +1093,7 @@ class LlamaCppConnector(EngineConnector):
         )
         return projected
 
-    # --- EngineConnector ABC implementation ---
+    # --- EngineConnector ABC 实现 ---
 
     def get_model_identity(self):
         from ..types import ModelIdentity
@@ -1123,8 +1116,8 @@ class LlamaCppConnector(EngineConnector):
         )
 
     def get_embedding_weights(self):
-        # GGUF models store weights in quantized format — extracting
-        # full-precision embed weights requires dequantization
+        # GGUF 模型以量化格式存储权重 — 提取
+        # 全精度嵌入权重需要反量化
         return (None, None)
 
     def tokenize(self, text):
@@ -1133,5 +1126,5 @@ class LlamaCppConnector(EngineConnector):
         return self._model.tokenize(text.encode("utf-8"), add_bos=True)
 
     def needs_realignment(self) -> bool:
-        # GGUF models typically have tied weights
+        # GGUF 模型通常具有绑定权重
         return False

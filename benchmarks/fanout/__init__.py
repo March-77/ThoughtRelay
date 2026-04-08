@@ -1,1 +1,1 @@
-"""Fan-out aggregation benchmark: parallel specialists + aggregator."""
+"""Fan-out 聚合基准测试: 并行专家 + 聚合器。"""

@@ -1,4 +1,4 @@
-"""Rosetta-mode pipeline: 2-agent chain with cross-model projection.
+"""Rosetta 模式管道: 带跨模型投影的 2-Agent 链。
 
 Coder runs on model A (latent steps -> extract hidden state -> project).
 Reviewer runs on model B (inject projected embedding -> generate code).
@@ -37,7 +37,7 @@ def run_rosetta_pipeline(
     projection_temperature: float = 1.0,
     num_transfer_states: int = 1,
 ) -> Dict:
-    """Run the 2-agent cross-model pipeline on a single HumanEval problem."""
+    """在单个 HumanEval 问题上运行 2-Agent 跨模型管道。"""
     with gpu_memory_tracker(device) as mem:
         t0 = time.perf_counter()
         agent_traces: List[Dict] = []
@@ -240,7 +240,7 @@ def run_rosetta_benchmark(
     projection_temperature: float = 1.0,
     num_transfer_states: int = 1,
 ) -> List[Dict]:
-    """Run rosetta-mode pipeline on a list of HumanEval samples."""
+    """在 HumanEval 样本列表上运行 rosetta 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

@@ -1,4 +1,4 @@
-"""Modal sanity: Verify latent thinking works with CUDA graphs enabled.
+"""Modal 健全性测试: Verify latent thinking works with CUDA graphs enabled.
 
 Production vLLM defaults to CUDA graphs ON. Our benchmarks used
 enforce_eager=True. This test runs WITHOUT enforce_eager to confirm

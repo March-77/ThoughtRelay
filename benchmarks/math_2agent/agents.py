@@ -1,4 +1,4 @@
-"""Agent definitions and prompt builders for the 2-agent MATH benchmark.
+"""2-Agent MATH 基准测试的 Agent 定义和 prompt 构建器。
 
 Two agents:
 1. Researcher — Analyzes the competition math problem, identifies concepts and approach
@@ -11,7 +11,7 @@ from typing import Dict, List
 
 @dataclass
 class Agent:
-    """A single agent in the 2-agent chain."""
+    """2-Agent 链中的单个 Agent。"""
     name: str
     role: str
 
@@ -35,9 +35,9 @@ DIRECT_SOLVE_PROMPT = (
 
 
 def build_latent_prompt(role: str, problem: str) -> List[Dict[str, str]]:
-    """Build chat messages for latent mode agents.
+    """构建 latent 模式 Agent 的聊天消息。
 
-    In latent mode, prior context is carried via KV-cache — the prompt only
+    在 latent 模式下，前序上下文通过 KV-cache — the prompt only
     contains the agent's role instruction and the problem.
     """
     if role == "researcher":
@@ -71,9 +71,9 @@ def build_latent_prompt(role: str, problem: str) -> List[Dict[str, str]]:
 def build_text_prompt(
     role: str, problem: str, context: str = ""
 ) -> List[Dict[str, str]]:
-    """Build chat messages for text mode agents.
+    """构建 text 模式 Agent 的聊天消息。
 
-    In text mode, the Researcher's text output is included in the Solver's prompt.
+    在 text 模式下， Researcher's text output is included in the Solver's prompt.
     """
     if role == "researcher":
         user_content = (

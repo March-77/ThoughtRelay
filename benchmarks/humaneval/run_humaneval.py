@@ -5,13 +5,13 @@ Tests code generation with a 2-agent Coder/Reviewer pattern.
 Evaluation: execute generated code against unit tests (pass@1).
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/humaneval/run_humaneval.py --mode all --max_samples 10 --verbose
 
-    # Direct single-agent baseline only
+    # 仅直接单 Agent 基线
     python benchmarks/humaneval/run_humaneval.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/humaneval/run_humaneval.py --mode both --verbose
 
     # Cross-model rosetta mode
@@ -22,11 +22,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -183,7 +183,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p, verbose=verbose,
         )
 
-    # Load model B if needed for cross-model modes
+    # 加载模型 B if needed for cross-model modes
     model_b = tokenizer_b = connector_b = identity_b = None
     if run_rosetta or run_text_cross_model:
         model_b, tokenizer_b, connector_b, identity_b = load_model(model_b_name, device)
@@ -244,7 +244,7 @@ def run_benchmark(config: dict) -> dict:
             import torch
             torch.cuda.empty_cache()
 
-    # Print summary
+    # 打印摘要
     from benchmarks.humaneval.evaluate import compute_accuracy
     from benchmarks.shared.evaluate_common import print_summary, compute_stats, compute_agreement
 
@@ -260,7 +260,7 @@ def run_benchmark(config: dict) -> dict:
     if text_cross_model_results is not None:
         modes.append(("Text Cross-Model", 16, text_cross_model_results))
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -282,7 +282,7 @@ def run_benchmark(config: dict) -> dict:
         agreement=agreement_data,
     )
 
-    # Print pass@1 breakdown
+    # 打印 pass@1 详细分类
     for label, _, res in modes:
         if res:
             acc = compute_accuracy(res)
@@ -294,7 +294,7 @@ def run_benchmark(config: dict) -> dict:
             if failed and len(failed) <= 20:
                 print(f"    Failed: {', '.join(failed)}")
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

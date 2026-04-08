@@ -18,12 +18,12 @@ For direct connector access:
     >>> answer = connector.generate("...", context=context)
 """
 
-# --- Easy API (start here) ---
+# --- 简易 API（从这里开始） ---
 from .easy import generate, think
 from .context_store import ContextStore
 from .results import GenerateResult, InspectResult, ThinkResult
 
-# --- Protocol layer ---
+# --- 协议层 ---
 from .codec import decode, encode
 from .codec import encode_kv_cache  # noqa: F401
 from .compression import compress, decompress  # noqa: F401
@@ -32,7 +32,7 @@ from .handshake import HelloMessage, compute_model_hash, compute_tokenizer_hash 
 from .session import Session, SessionManager  # noqa: F401
 from .fallback import JSONMessage  # noqa: F401
 
-# --- Types ---
+# --- 类型 ---
 from .types import (
     THOUGHTRELAYMessage,
     THOUGHTRELAYMetadata,
@@ -42,7 +42,7 @@ from .types import (
 )
 from .types import THOUGHTRELAYHeader, DataType, PayloadType, ProjectionMethod, SessionInfo  # noqa: F401
 
-# --- Errors ---
+# --- 异常 ---
 from .errors import THOUGHTRELAYError, ConfigurationError, DecodeError, HandshakeError, IncompatibleModelsError
 from .errors import (  # noqa: F401
     EngineNotAvailableError,
@@ -56,7 +56,7 @@ from .errors import (  # noqa: F401
     UnsupportedVersionError,
 )
 
-# --- Wire-format constants (importable, not promoted in __all__) ---
+# --- 线路格式常量（可导入，但不列入 __all__） ---
 from .types import (  # noqa: F401
     THOUGHTRELAY_VERSION_HEADER,
     THOUGHTRELAY_VERSION_STRING,
@@ -72,7 +72,7 @@ from .types import (  # noqa: F401
 
 from .version import __version__
 
-# Rosetta Stone (cross-model projection) — lazy-loaded because it requires torch.
+# Rosetta Stone（跨模型投影）—— 延迟加载，因为需要 torch。
 _ROSETTA_NAMES = {
     "THOUGHTRELAYMap",
     "calibrate",
@@ -91,15 +91,15 @@ _ROSETTA_NAMES = {
     "assess_transfer",
 }
 
-# Transport classes are lazy-loaded because httpx is an optional dependency.
-# Access thoughtrelay.THOUGHTRELAYClient / thoughtrelay.create_app and they'll be imported on first
-# use; raises ImportError with install hint if httpx is missing.
+# 传输类延迟加载，因为 httpx 是可选依赖。
+# 访问 thoughtrelay.THOUGHTRELAYClient / thoughtrelay.create_app 时会在首次
+# 使用时导入；如果缺少 httpx 则抛出 ImportError 并附带安装提示。
 _TRANSPORT_NAMES = {"THOUGHTRELAYClient", "create_app"}
 
-# Easy API helpers that need lazy loading
+# 需要延迟加载的简易 API 辅助函数
 _EASY_NAMES = {"clear_cache", "inspect", "ModelSpec"}
 
-# Metrics classes — lazy-loaded to avoid unconditional import
+# 指标类 —— 延迟加载以避免无条件导入
 _METRICS_NAMES = {
     "ThinkMetrics",
     "GenerateMetrics", "TransferDiagnostics", "DebugConfig",
@@ -141,7 +141,7 @@ def __getattr__(name: str):
 
 
 __all__ = [
-    # Easy API (start here)
+    # 简易 API（从这里开始）
     "think",
     "generate",
     "inspect",
@@ -151,34 +151,34 @@ __all__ = [
     "ThinkResult",
     "GenerateResult",
     "InspectResult",
-    # Observability (lazy — stdlib only)
+    # 可观测性（延迟加载 — 仅依赖标准库）
     "ThinkMetrics",
     "GenerateMetrics",
     "TransferDiagnostics",
     "DebugConfig",
-    # Connectors (lazy — requires torch/transformers/vllm/llama-cpp-python)
+    # 连接器（延迟加载 — 需要 torch/transformers/vllm/llama-cpp-python）
     "EngineConnector",
     "HuggingFaceConnector",
     "VLLMConnector",
     "LlamaCppConnector",
     "OllamaConnector",
     "THOUGHTRELAYContext",
-    # Protocol
+    # 协议
     "encode",
     "decode",
     "CompatibilityResolver",
     "extract_model_identity",
     "SessionManager",
-    # Types
+    # 类型
     "ModelIdentity",
     "CommunicationMode",
     "CompressionLevel",
     "THOUGHTRELAYMessage",
     "THOUGHTRELAYMetadata",
-    # Transport (lazy — requires httpx)
+    # 传输（延迟加载 — 需要 httpx）
     "THOUGHTRELAYClient",
     "create_app",
-    # Cross-model / Rosetta Stone (lazy — requires torch)
+    # 跨模型 / Rosetta Stone（延迟加载 — 需要 torch）
     "THOUGHTRELAYMap",
     "calibrate",
     "vocabulary_mediated_projection",
@@ -194,12 +194,12 @@ __all__ = [
     "TransferQualityConfig",
     "TransferQualityResult",
     "assess_transfer",
-    # Errors
+    # 异常
     "THOUGHTRELAYError",
     "ConfigurationError",
     "IncompatibleModelsError",
     "DecodeError",
     "HandshakeError",
-    # Version
+    # 版本
     "__version__",
 ]

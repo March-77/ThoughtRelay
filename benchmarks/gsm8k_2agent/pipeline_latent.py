@@ -1,4 +1,4 @@
-"""Latent-mode pipeline: 2-agent chain with KV-cache transfer via THOUGHTRELAY codec.
+"""Latent 模式管道: 通过 THOUGHTRELAY 编解码器传输 KV-cache 的 2-Agent 链。
 
 Researcher generates latent steps → THOUGHTRELAY roundtrip → Solver generates answer.
 Single KV-cache hop (vs 3 in the 4-agent benchmark).
@@ -177,7 +177,7 @@ def run_latent_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run latent-mode pipeline on a list of GSM8K samples."""
+    """在 GSM8K 样本列表上运行 latent 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

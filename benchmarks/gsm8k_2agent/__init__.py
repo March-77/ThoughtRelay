@@ -1,1 +1,1 @@
-"""2-Agent GSM8K benchmark: Researcher → Solver handoff."""
+"""2-Agent GSM8K 基准测试: Researcher → Solver 交接。"""

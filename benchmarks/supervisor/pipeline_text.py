@@ -1,4 +1,4 @@
-"""Text-mode pipeline for Supervisor benchmark: Router + Specialist via text."""
+"""Supervisor 基准测试的 Text 模式管道: 通过文本的 Router + Specialist。"""
 
 import time
 from typing import Any, Dict, List
@@ -31,7 +31,7 @@ def run_text_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Run Router + Specialist text pipeline on a single MMLU question."""
+    """在单个 MMLU 问题上运行 Router + Specialist text 管道。"""
     with gpu_memory_tracker(device) as mem:
         t0 = time.perf_counter()
         agent_traces: List[Dict] = []
@@ -157,7 +157,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode pipeline on MMLU samples."""
+    """在 MMLU 样本上运行 text 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

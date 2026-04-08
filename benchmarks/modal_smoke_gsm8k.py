@@ -1,4 +1,4 @@
-"""Modal smoke test: GSM8K 2-agent n=5 all modes on Qwen 7B.
+"""Modal 冒烟测试: GSM8K 2-agent n=5 all modes on Qwen 7B.
 
 Quick validation that the full benchmark pipeline works after API changes.
 
@@ -57,7 +57,7 @@ def run_smoke():
     os.environ["THOUGHTRELAY_CACHE_DIR"] = ADAPTER_DIR
     sys.path.insert(0, THOUGHTRELAY_PYTHON_DIR)
 
-    # Verify SDK imports cleanly
+    # 验证 SDK 正常导入
     import thoughtrelay
     print(f"THOUGHTRELAY version: {thoughtrelay.__version__}")
     print(f"ThinkResult: {thoughtrelay.ThinkResult}")

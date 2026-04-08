@@ -1,16 +1,16 @@
-"""Result types for the THOUGHTRELAY Easy API.
+"""THOUGHTRELAY Easy API 的结果类型。
 
-``ThinkResult`` and ``GenerateResult`` provide a stable return type that
-can grow new fields without changing the function signature.
+``ThinkResult`` 和 ``GenerateResult`` 提供稳定的返回类型，
+可以增加新字段而不改变函数签名。
 
     result = thoughtrelay.think("prompt", model="...")
     result.context          # THOUGHTRELAYContext
-    result.metrics          # ThinkMetrics or None
-    result.past_key_values  # delegates to context
+    result.metrics          # ThinkMetrics 或 None
+    result.past_key_values  # 委托给 context
 
     result = thoughtrelay.generate("prompt", model="...")
-    print(result)           # works — GenerateResult IS a str
-    result.metrics          # GenerateMetrics or None
+    print(result)           # 有效 — GenerateResult 是 str 的子类
+    result.metrics          # GenerateMetrics 或 None
 """
 
 from dataclasses import dataclass, field
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
 @dataclass
 class InspectResult:
-    """Result of ``thoughtrelay.inspect()`` — decoded THOUGHTRELAY wire payload metadata."""
+    """``thoughtrelay.inspect()`` 的结果 — 已解码的 THOUGHTRELAY 线负载元数据。"""
 
     version: int = 0
     flags: int = 0
@@ -48,13 +48,12 @@ class InspectResult:
 
 
 class ThinkResult:
-    """Result of ``thoughtrelay.think()``.
+    """``thoughtrelay.think()`` 的结果。
 
-    Wraps an :class:`THOUGHTRELAYContext` with optional metrics.  Attribute access
-    is delegated to the underlying context, so existing code like
-    ``result.past_key_values`` continues to work.
+    包装一个 :class:`THOUGHTRELAYContext` 及可选的指标。属性访问委托给
+    底层上下文，因此现有代码如 ``result.past_key_values`` 继续正常工作。
 
-    Supports tuple unpacking for backward compatibility::
+    支持元组解包以保持向后兼容::
 
         context, metrics = thoughtrelay.think(..., collect_metrics=True)
     """
@@ -67,16 +66,16 @@ class ThinkResult:
         self.context: "THOUGHTRELAYContext" = context
         self.metrics: Optional["ThinkMetrics"] = metrics
 
-    # --- Backward compat: delegate attribute access to context ---
+    # --- 向后兼容：将属性访问委托给 context ---
 
     def __getattr__(self, name: str) -> Any:
-        # Only called for attributes not found on ThinkResult itself
+        # 仅在 ThinkResult 自身找不到该属性时调用
         return getattr(self.context, name)
 
-    # --- Backward compat: tuple unpacking ---
+    # --- 向后兼容：元组解包 ---
 
     def __iter__(self) -> Iterator:
-        """Support ``context, metrics = thoughtrelay.think(...)``."""
+        """支持 ``context, metrics = thoughtrelay.think(...)``。"""
         return iter((self.context, self.metrics))
 
     def __len__(self) -> int:
@@ -90,15 +89,15 @@ class ThinkResult:
 
 
 class GenerateResult(str):
-    """Result of ``thoughtrelay.generate()``.
+    """``thoughtrelay.generate()`` 的结果。
 
-    Subclasses :class:`str` so all string operations work transparently.
-    Access metrics via the ``.metrics`` attribute::
+    继承 :class:`str`，因此所有字符串操作都透明生效。
+    通过 ``.metrics`` 属性访问指标::
 
         result = thoughtrelay.generate("prompt", model="...")
-        print(result)           # prints the generated text
-        len(result)             # string length
-        result.metrics          # GenerateMetrics or None
+        print(result)           # 打印生成的文本
+        len(result)             # 字符串长度
+        result.metrics          # GenerateMetrics 或 None
     """
 
     metrics: Optional["GenerateMetrics"]

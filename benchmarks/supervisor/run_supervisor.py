@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Supervisor (Router) benchmark: dynamic routing on MMLU.
+"""Supervisor (Router) 基准测试: MMLU 上的动态路由。
 
 Topology: Router --> select 1 of 4 Specialists --> Answer
 
@@ -10,13 +10,13 @@ Topology: Router --> select 1 of 4 Specialists --> Answer
 - Logic: formal_logic
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/supervisor/run_supervisor.py --mode all --max_samples 8 --verbose
 
     # Direct baseline only
     python benchmarks/supervisor/run_supervisor.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/supervisor/run_supervisor.py --mode both --verbose
 """
 
@@ -25,11 +25,11 @@ import os
 import random
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -106,7 +106,7 @@ def load_dataset(max_samples: int, seed: int = 42) -> list:
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run Supervisor (MMLU) benchmark. Returns results dict."""
+    """运行 Supervisor (MMLU) 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -189,7 +189,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p, verbose=verbose,
         )
 
-    # Print summary
+    # 打印摘要
     from benchmarks.supervisor.evaluate import compute_accuracy, print_routing_summary
     from benchmarks.shared.evaluate_common import print_summary
 
@@ -214,7 +214,7 @@ def run_benchmark(config: dict) -> dict:
             print(f"\n--- {label} Mode ---")
             print_routing_summary(res)
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

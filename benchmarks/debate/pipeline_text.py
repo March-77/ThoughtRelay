@@ -1,4 +1,4 @@
-"""Text-mode pipeline for Debate benchmark: agents pass text transcript."""
+"""Debate 基准测试的 Text 模式管道: Agent 传递文本记录。"""
 
 import time
 from typing import Any, Dict, List, Optional
@@ -173,7 +173,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode debate pipeline on StrategyQA samples."""
+    """在 StrategyQA 样本上运行 text 模式辩论管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

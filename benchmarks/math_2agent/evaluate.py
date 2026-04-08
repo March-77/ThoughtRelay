@@ -1,4 +1,4 @@
-"""MATH-500 answer extraction and evaluation for 2-agent benchmark.
+"""2-Agent 基准测试的 MATH-500 答案提取和评估。
 
 Reuses the same extraction logic as the compiler (3-agent) MATH benchmark.
 """

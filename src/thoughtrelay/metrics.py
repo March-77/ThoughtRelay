@@ -1,8 +1,7 @@
-"""Lightweight observability dataclasses for THOUGHTRELAY operations.
+"""THOUGHTRELAY 操作的轻量级可观测性数据类。
 
-Returned by think()/generate() when ``collect_metrics=True``.  No global
-registry, no accumulator — callers own the metrics and can log, aggregate,
-or discard them as they please.
+当 ``collect_metrics=True`` 时由 think()/generate() 返回。没有全局注册表，
+没有累加器——调用方拥有指标，可以按需记录、聚合或丢弃。
 """
 
 from dataclasses import dataclass, field
@@ -11,28 +10,25 @@ from typing import Any, Dict, List, Optional
 
 @dataclass
 class DebugConfig:
-    """Configuration for THOUGHTRELAY debug observability.
+    """THOUGHTRELAY 调试可观测性的配置。
 
-    Controls which diagnostics are collected during ``thoughtrelay.think()`` and
-    ``thoughtrelay.generate()`` calls.  Pass as the ``debug_config`` parameter::
+    控制 ``thoughtrelay.think()`` 和 ``thoughtrelay.generate()`` 调用期间
+    收集哪些诊断信息。作为 ``debug_config`` 参数传入::
 
-        debug_config=DebugConfig()                # health diagnostics
-        debug_config=DebugConfig(compare=True)    # health + text baseline
-        debug_config=DebugConfig(step_tokens=5)   # health + per-step tokens
+        debug_config=DebugConfig()                # 健康诊断
+        debug_config=DebugConfig(compare=True)    # 健康 + 文本基线
+        debug_config=DebugConfig(step_tokens=5)   # 健康 + 每步 token
 
-    Attributes:
-        health: Collect transfer health diagnostics — NaN/Inf detection,
-            norm trajectory, projection metrics, quality gate result.
-            Always True; the base tier of debug observability.
-        compare: Generate a text-only baseline and compute word overlap
-            with the latent output.  Roughly doubles generation time.
-        step_tokens: Number of top-k tokens to decode at each latent
-            step via lm_head projection.  Shows what the model would
-            generate if forced to speak at each thinking step.
-            Set to 0 to disable.  **Not yet implemented.**
-        step_snapshots: Generate a text snapshot every N latent steps
-            from the current KV-cache (read-only).  Set to 0 to disable.
-            **Not yet implemented.**
+    属性:
+        health: 收集传输健康诊断——NaN/Inf 检测、范数轨迹、投影指标、
+            质量门结果。始终为 True；是调试可观测性的基础层级。
+        compare: 生成纯文本基线并与潜在输出计算词汇重叠度。
+            大约使生成时间翻倍。
+        step_tokens: 在每个潜在步骤中通过 lm_head 投影解码前 k 个 token。
+            显示模型在每个思考步骤中如果被迫输出会生成什么。
+            设为 0 禁用。**尚未实现。**
+        step_snapshots: 每 N 个潜在步骤从当前 KV-cache（只读）
+            生成文本快照。设为 0 禁用。**尚未实现。**
     """
 
     health: bool = True
@@ -44,51 +40,50 @@ class DebugConfig:
 
 @dataclass
 class TransferDiagnostics:
-    """Debug diagnostics for latent transfers.
+    """潜在传输的调试诊断信息。
 
-    Created when ``debug_config=DebugConfig()`` is passed to
-    ``thoughtrelay.think()`` or ``thoughtrelay.generate()``.  Critical issues (empty
-    output, NaN/Inf) always emit ``RuntimeWarning``; these fields are
-    only populated when diagnostics are collected.
+    当向 ``thoughtrelay.think()`` 或 ``thoughtrelay.generate()`` 传入
+    ``debug_config=DebugConfig()`` 时创建。关键问题（空输出、NaN/Inf）
+    始终发出 ``RuntimeWarning``；这些字段仅在收集诊断信息时才填充。
     """
 
-    # Always-on health checks
+    # 始终开启的健康检查
     output_empty: bool = False
     has_nan: bool = False
     has_inf: bool = False
     output_length: int = 0
 
-    # Context metadata
+    # 上下文元数据
     transfer_mode: str = ""
     source_model: Optional[str] = None
     target_model: Optional[str] = None
     prompt_tokens: int = 0
 
-    # Quality gate (rosetta)
+    # 质量门（Rosetta Stone）
     quality_gate_passed: Optional[bool] = None
     quality_gate_reason: str = ""
 
-    # Projection metrics (debug_config, rosetta only)
+    # 投影指标（debug_config，仅 Rosetta Stone）
     projection_method: str = ""
     hidden_state_norm: Optional[float] = None
     nearest_cos_sim: Optional[float] = None
 
-    # Norm trajectory (debug_config, latent only)
+    # 范数轨迹（debug_config，仅潜在模式）
     norm_trajectory: Optional[List[float]] = None
 
-    # Comparison mode (debug_config with compare=True)
+    # 对比模式（debug_config 且 compare=True）
     text_baseline_output: Optional[str] = None
     text_overlap: Optional[float] = None
 
-    # Collected warnings
+    # 收集的警告
     warnings: List[str] = field(default_factory=list)
 
-    # Extensible — engine-specific or future diagnostics
+    # 可扩展 — 引擎特定或未来的诊断信息
     extra: Dict[str, Any] = field(default_factory=dict)
 
     @property
     def healthy(self) -> bool:
-        """True if no red flags detected."""
+        """如果没有检测到危险信号则返回 True。"""
         return (
             not self.output_empty
             and not self.has_nan
@@ -96,7 +91,7 @@ class TransferDiagnostics:
         )
 
     def summary(self) -> str:
-        """One-line status string."""
+        """单行状态字符串。"""
         parts = []
         if not self.healthy:
             flags = []
@@ -128,53 +123,52 @@ class TransferDiagnostics:
 
 @dataclass
 class ThinkMetrics:
-    """Metrics collected during an thoughtrelay.think() call."""
+    """在 thoughtrelay.think() 调用期间收集的指标。"""
 
     model: Optional[str] = None
-    """Model name used for thinking."""
+    """用于思考的模型名称。"""
 
     steps: int = 0
-    """Number of latent thinking steps requested."""
+    """请求的潜在思考步数。"""
 
     has_prior_context: bool = False
-    """Whether a prior THOUGHTRELAYContext was provided."""
+    """是否提供了先前的 THOUGHTRELAYContext。"""
 
     duration_s: float = 0.0
-    """Total wall-clock time for think() in seconds."""
+    """think() 的总挂钟时间（秒）。"""
 
     think_duration_s: float = 0.0
-    """Time spent in connector.think()."""
+    """在 connector.think() 中花费的时间。"""
 
     diagnostics: Optional[TransferDiagnostics] = None
-    """Debug diagnostics (populated when debug_config is set)."""
+    """调试诊断信息（设置 debug_config 时填充）。"""
 
 
 @dataclass
 class GenerateMetrics:
-    """Metrics collected during a generate() call."""
+    """在 generate() 调用期间收集的指标。"""
 
     model: Optional[str] = None
-    """Model name used for generation."""
+    """用于生成的模型名称。"""
 
     steps: int = 0
-    """Number of latent thinking steps requested."""
+    """请求的潜在思考步数。"""
 
     has_prior_context: bool = False
-    """Whether prior context was retrieved from the store."""
+    """是否从存储中获取了先前的上下文。"""
 
     stored: bool = False
-    """Whether the result was stored in a ContextStore."""
+    """结果是否已存储到 ContextStore 中。"""
 
     duration_s: float = 0.0
-    """Total wall-clock time for generate() in seconds."""
+    """generate() 的总挂钟时间（秒）。"""
 
     think_duration_s: float = 0.0
-    """Time spent in connector.think()."""
+    """在 connector.think() 中花费的时间。"""
 
     generate_duration_s: float = 0.0
-    """Time spent in connector.generate()."""
+    """在 connector.generate() 中花费的时间。"""
 
     diagnostics: Optional[TransferDiagnostics] = None
-    """Debug diagnostics (populated when debug_config is set)."""
-
+    """调试诊断信息（设置 debug_config 时填充）。"""
 

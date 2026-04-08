@@ -1,4 +1,4 @@
-"""Modal benchmark: llama.cpp GSM8K parity test.
+"""Modal 基准测试: llama.cpp GSM8K parity test.
 
 Tests the full latent think → generate pipeline on GGUF models.
 Attempts GPU inference; falls back to CPU if CUDA linking fails.
@@ -11,8 +11,8 @@ import modal
 
 app = modal.App("thoughtrelay-llamacpp-gsm8k")
 
-# GPU attempt: install torch first (provides libcudart.so), set LD_LIBRARY_PATH,
-# then install CUDA wheel for llama-cpp-python.
+# GPU 尝试：先安装 torch（提供 libcudart.so），设置 LD_LIBRARY_PATH，
+# 然后安装 llama-cpp-python 的 CUDA wheel。
 image = (
     modal.Image.debian_slim(python_version="3.11")
     .apt_install("git")
@@ -24,7 +24,7 @@ image = (
         "datasets>=2.14",
     )
     .run_commands(
-        # Install CUDA wheel, using torch's bundled CUDA runtime for linking
+        # 安装 CUDA wheel，使用 torch's bundled CUDA runtime for linking
         'TORCH_LIB=$(python3 -c "import torch; print(torch.__path__[0])")/lib && '
         'LD_LIBRARY_PATH="$TORCH_LIB:$LD_LIBRARY_PATH" '
         'pip install llama-cpp-python>=0.3 '
@@ -45,7 +45,7 @@ def run_benchmark(n: int = 50):
     import re
     import time
 
-    # Preload CUDA runtime from torch before llama_cpp imports
+    # 在 llama_cpp 导入之前预加载 torch 的 CUDA 运行时
     import torch
     import ctypes
     torch_lib = os.path.join(torch.__path__[0], "lib")
@@ -66,7 +66,7 @@ def run_benchmark(n: int = 50):
     model_path = hf_hub_download(repo_id=MODEL_REPO, filename=MODEL_FILE)
     print(f"Model: {model_path}")
 
-    # Detect GPU support
+    # 检测 GPU 支持
     try:
         import llama_cpp
         gpu_layers = -1  # All layers on GPU
@@ -92,7 +92,7 @@ def run_benchmark(n: int = 50):
         model_path, n_ctx=4096, n_gpu_layers=gpu_layers, verbose=False,
     )
 
-    # Load GSM8K
+    # 加载 GSM8K
     ds = load_dataset("openai/gsm8k", "main", split="test")
     num_pat = re.compile(r"-?\d[\d,]*")
 

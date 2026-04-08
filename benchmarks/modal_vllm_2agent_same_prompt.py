@@ -1,4 +1,4 @@
-"""Modal test: 2-agent KV transfer with SAME prompt.
+"""Modal 测试: 2-agent KV transfer with SAME prompt.
 
 Agent A thinks (latent steps enrich the KV-cache), Agent B loads
 Agent A's KV and generates. Both use the same prompt so the KV store
@@ -92,9 +92,9 @@ def run_test():
         results["agent_a_key"] = saved_key
 
         # ============================================================
-        # Agent B: Same prompt, loads Agent A's enriched KV-cache
+        # Agent B：相同提示词，加载 Agent A 的增强 KV-cache
         # ============================================================
-        # Both agents use the same prompt so the store key (hash of
+        # 两个 Agent 使用相同的提示词，因此存储键（
         # prompt_token_ids) matches. This validates that KV injection
         # through vLLM's paged attention works correctly.
 

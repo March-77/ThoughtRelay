@@ -1,9 +1,9 @@
-"""AutoGen integration for THOUGHTRELAY latent communication.
+"""THOUGHTRELAY 隐式通信的 AutoGen 集成。
 
-Provides ``THOUGHTRELAYChatCompletionClient``, an AutoGen ``ChatCompletionClient``
-that uses THOUGHTRELAY's latent thinking under the hood.
+提供 ``THOUGHTRELAYChatCompletionClient``，一个 AutoGen ``ChatCompletionClient``，
+在底层使用 THOUGHTRELAY 的隐式思考。
 
-Usage::
+用法::
 
     from thoughtrelay.integrations.autogen import THOUGHTRELAYChatCompletionClient
     from autogen_agentchat.agents import AssistantAgent
@@ -26,7 +26,7 @@ Usage::
         ),
     )
 
-Requires: ``pip install autogen-core``
+需要: ``pip install autogen-core``
 """
 
 import logging
@@ -49,15 +49,15 @@ except ImportError:
 if HAS_AUTOGEN:
 
     class THOUGHTRELAYChatCompletionClient(ChatCompletionClient):
-        """AutoGen ChatCompletionClient that uses THOUGHTRELAY latent thinking.
+        """使用 THOUGHTRELAY 隐式思考的 AutoGen ChatCompletionClient。
 
-        Operates in two roles:
+        以两种角色运行：
 
-        - **think** (``role="think"``): Runs latent thinking steps and
-          stores the context. Returns a short acknowledgment.
+        - **think**（``role="think"``）：运行隐式思考步骤并
+          存储上下文。返回简短的确认。
 
-        - **generate** (``role="generate"``, default): Generates text,
-          optionally using stored latent context from a prior think step.
+        - **generate**（``role="generate"``，默认）：生成文本，
+          可选地使用先前 think 步骤存储的隐式上下文。
         """
 
         def __init__(
@@ -99,7 +99,7 @@ if HAS_AUTOGEN:
         ) -> CreateResult:
             import thoughtrelay
 
-            # Extract prompt from the last message
+            # 从最后一条消息提取 prompt
             prompt = self._extract_prompt(messages)
 
             if self._thoughtrelay_role == "think":
@@ -147,7 +147,7 @@ if HAS_AUTOGEN:
             extra_create_args: Mapping[str, Any] = {},
             cancellation_token: Optional[Any] = None,
         ) -> AsyncGenerator[Union[str, CreateResult], None]:
-            # No streaming support — yield full result
+            # 不支持流式 — 产出完整结果
             result = await self.create(
                 messages,
                 tools=tools,
@@ -198,7 +198,7 @@ if HAS_AUTOGEN:
             pass
 
         def _extract_prompt(self, messages: Sequence[Any]) -> str:
-            """Extract the last message's content as a prompt string."""
+            """提取最后一条消息的内容作为 prompt 字符串。"""
             if not messages:
                 return ""
             last = messages[-1]
@@ -223,7 +223,7 @@ if HAS_AUTOGEN:
 else:
 
     class THOUGHTRELAYChatCompletionClient:  # type: ignore[no-redef]
-        """Stub when autogen-core is not installed."""
+        """未安装 autogen-core 时的桩。"""
 
         def __init__(self, **kwargs: Any):
             raise ImportError(

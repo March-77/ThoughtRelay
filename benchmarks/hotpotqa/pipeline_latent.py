@@ -39,7 +39,7 @@ def run_latent_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Run latent-mode pipeline on a single HotpotQA problem."""
+    """在单个 HotpotQA 问题上运行 latent 模式管道。"""
     agents = AGENTS_2 if num_agents == 2 else AGENTS_3
     paragraphs_text = format_paragraphs(paragraphs)
 
@@ -58,7 +58,7 @@ def run_latent_pipeline(
             next_agent = agents[idx + 1] if idx + 1 < len(agents) else None
             is_last = next_agent is None
 
-            # Build prompt — Finder gets paragraphs, others don't in latent mode
+            # 构建提示词 — Finder 获取段落，其他 Agent 在 latent 模式下不获取
             needs_paragraphs = agent.role in ("finder", "finder_3agent")
             messages = build_latent_prompt(
                 agent.role, question,

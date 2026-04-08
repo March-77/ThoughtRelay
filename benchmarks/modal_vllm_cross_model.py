@@ -1,4 +1,4 @@
-"""Modal test: Cross-model rosetta via vLLM (2 GPUs).
+"""Modal 测试: Cross-model rosetta via vLLM (2 GPUs).
 
 Agent A (Qwen 7B, GPU 1) thinks via latent steps, projects to Llama 3B's
 embedding space via rosetta, saves the projected embedding to a shared store.
@@ -51,7 +51,7 @@ def run_cross_model_test():
         print(f"Store dir: {store_dir}")
 
         # ==============================================================
-        # Agent A: Qwen 7B — think + project to Llama 3B space
+        # Agent A：Qwen 7B — 思考 + 投影到 Llama 3B 空间
         # ==============================================================
         print("\n" + "=" * 60)
         print(f"AGENT A: {SRC_MODEL} (think + rosetta project)")
@@ -79,7 +79,7 @@ def run_cross_model_test():
             tensor_parallel_size=1,
         )
 
-        # GSM8K-style problems for testing
+        # 用于测试的 GSM8K 风格问题
         problems = [
             "Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?",
             "Weng earns $12 an hour for babysitting. Yesterday, she just did 50 minutes of babysitting. How much did she earn?",
@@ -123,12 +123,12 @@ def run_cross_model_test():
             else:
                 print("    WARNING: No projected embedding found!")
 
-        # Free GPU memory for Agent A
+        # 释放 Agent A 的 GPU 显存
         del engine_a
         torch.cuda.empty_cache()
 
         # ==============================================================
-        # Agent B: Llama 3B — generate from projected embedding
+        # Agent B：Llama 3B — 从投影的嵌入生成
         # ==============================================================
         print("\n" + "=" * 60)
         print(f"AGENT B: {TGT_MODEL} (generate from rosetta embedding)")

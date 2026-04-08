@@ -1,1 +1,1 @@
-"""2-Agent DebugBench benchmark: Detector -> Fixer handoff."""
+"""2-Agent DebugBench 基准测试: Detector -> Fixer 交接。"""

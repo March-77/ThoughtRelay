@@ -1,10 +1,10 @@
-"""StrategyQA answer evaluation for Debate benchmark."""
+"""StrategyQA answer evaluation for Debate 基准测试。"""
 
 from typing import Dict, List, Optional
 
 
 def check_correct(prediction_str: Optional[str], gold_bool: bool) -> bool:
-    """Check if predicted Yes/No matches gold boolean."""
+    """检查预测的 Yes/No 是否匹配标准布尔值。"""
     if prediction_str is None:
         return False
     pred_bool = prediction_str.lower() == "yes"
@@ -12,14 +12,14 @@ def check_correct(prediction_str: Optional[str], gold_bool: bool) -> bool:
 
 
 def compute_accuracy(results: List[Dict]) -> Dict:
-    """Compute accuracy with debate-specific metrics."""
+    """计算带辩论特定指标的准确率。"""
     total = len(results)
     if total == 0:
         return {"accuracy": 0.0, "correct": 0, "total": 0}
 
     correct = sum(1 for r in results if r.get("correct", False))
 
-    # Consensus rate: how often all agents agreed in the final round
+    # 一致率：所有 Agent 在最后一轮达成一致的频率
     consensus_count = sum(1 for r in results if r.get("consensus", False))
 
     # Mean rounds to consensus (if tracked)

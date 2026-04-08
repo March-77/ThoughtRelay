@@ -1,4 +1,4 @@
-"""Latent-mode pipeline for Compiler benchmark: agents communicate via KV-cache.
+"""Compiler 基准测试的 Latent 模式管道: Agent 通过 KV-cache 进行通信。
 
 Topology:
     Planner --> Executor --> Verifier --> Answer
@@ -182,7 +182,7 @@ def run_latent_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run latent-mode pipeline on MATH-500 samples."""
+    """在 MATH-500 样本上运行 latent 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

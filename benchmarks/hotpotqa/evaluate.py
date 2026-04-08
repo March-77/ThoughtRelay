@@ -33,7 +33,7 @@ def extract_answer(text: str) -> str:
     Looks for patterns like "Answer: X", "the answer is X", or takes
     the first sentence/line as the answer.
     """
-    # Try "Answer: X" pattern
+    # 尝试 "Answer: X" 模式
     match = re.search(r"(?:^|\n)\s*Answer\s*:\s*(.+?)(?:\n|$)", text, re.IGNORECASE)
     if match:
         return match.group(1).strip()
@@ -90,7 +90,7 @@ def compute_accuracy(results: List[Dict]) -> Dict:
     mean_f1 = sum(f1_scores) / len(f1_scores) if f1_scores else 0.0
     acc = em_count / total
 
-    # Wilson score interval
+    # Wilson 分数区间
     z = 1.96
     denom = 1 + z**2 / total
     center = (acc + z**2 / (2 * total)) / denom

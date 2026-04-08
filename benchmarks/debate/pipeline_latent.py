@@ -1,4 +1,4 @@
-"""Latent-mode pipeline for Debate benchmark: KV-cache accumulates across rounds.
+"""Debate 基准测试的 Latent 模式管道: KV-cache 在多轮中累积.
 
 Topology:
     3 agents x N rounds --> majority vote
@@ -221,7 +221,7 @@ def run_latent_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run latent-mode debate pipeline on StrategyQA samples."""
+    """在 StrategyQA 样本上运行 latent 模式辩论管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

@@ -1,4 +1,4 @@
-"""Modal runner for vLLM integration tests.
+"""vLLM 集成测试的 Modal 运行器。
 
 Runs the latent thinking model plugin + KV connector on an A100 GPU
 with a real vLLM instance and Qwen2.5-0.5B-Instruct.
@@ -34,7 +34,7 @@ image = (
     timeout=1800,
 )
 def run_vllm_integration_tests():
-    """Run vLLM integration tests on A100."""
+    """在 A100 上运行 vLLM 集成测试。"""
     import os
     import tempfile
     import traceback

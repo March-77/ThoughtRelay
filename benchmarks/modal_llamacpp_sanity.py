@@ -1,4 +1,4 @@
-"""Modal sanity: llama.cpp latent think → generate pipeline.
+"""Modal 健全性测试: llama.cpp latent think → generate pipeline.
 
 Tests the full pipeline: cb_eval captures hidden state during think(),
 batch.embd injects it during generate(). Uses a small GGUF model
@@ -41,7 +41,7 @@ def run_test():
     import os
     import time
 
-    # Set LD_LIBRARY_PATH before any llama_cpp import
+    # 在任何 llama_cpp 导入之前设置 LD_LIBRARY_PATH
     import torch
     torch_lib = os.path.join(torch.__path__[0], "lib")
     os.environ["LD_LIBRARY_PATH"] = f"{torch_lib}:{os.environ.get('LD_LIBRARY_PATH', '')}"
@@ -54,7 +54,7 @@ def run_test():
 
     from huggingface_hub import hf_hub_download
 
-    # Download a small GGUF model
+    # 下载小型 GGUF 模型
     MODEL_REPO = "Qwen/Qwen2.5-1.5B-Instruct-GGUF"
     MODEL_FILE = "qwen2.5-1.5b-instruct-q4_k_m.gguf"
 
@@ -124,7 +124,7 @@ def run_test():
         ctx_params = lc.llama_context_default_params()
         ctx_params.n_ctx = 2048
         ctx_params.n_batch = 512
-        # NO cb_eval — vanilla context
+        # 无 cb_eval — 原始上下文
         diag_ctx = lc.llama_new_context_with_model(model_ptr, ctx_params)
         tokens = connector._model.tokenize(
             "Solve step by step: 24 * 17 + 3".encode("utf-8"), add_bos=True,
@@ -172,7 +172,7 @@ def run_test():
         print(f"  Low-level output: {diag_text[:200]!r}")
         results["diag_no_cb"] = {"text": diag_text[:200], "ok": len(diag_text) > 5}
 
-        # Test: can we get embeddings without cb_eval?
+        # 测试：不使用 cb_eval 能否获取嵌入？
         # Recreate context with embeddings=True
         ctx_params2 = lc.llama_context_default_params()
         ctx_params2.n_ctx = 2048
@@ -190,7 +190,7 @@ def run_test():
         lc.llama_decode(emb_ctx, batch2)
         lc.llama_batch_free(batch2)
 
-        # Try llama_get_embeddings_ith
+        # 尝试 llama_get_embeddings_ith
         emb_ptr = lc.llama_get_embeddings_ith(emb_ctx, -1)
         if emb_ptr:
             import ctypes

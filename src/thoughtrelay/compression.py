@@ -1,10 +1,10 @@
-"""Zstandard compression wrappers for THOUGHTRELAY."""
+"""THOUGHTRELAY Zstandard 压缩封装。"""
 
 import zstandard as zstd
 
 from .types import CompressionLevel
 
-# Pre-built compressors for each level
+# 每个压缩级别预构建的压缩器
 _COMPRESSORS = {
     CompressionLevel.FAST: zstd.ZstdCompressor(level=CompressionLevel.FAST.value),
     CompressionLevel.BALANCED: zstd.ZstdCompressor(level=CompressionLevel.BALANCED.value),
@@ -15,12 +15,12 @@ _DECOMPRESSOR = zstd.ZstdDecompressor()
 
 
 def compress(data: bytes, level: CompressionLevel = CompressionLevel.BALANCED) -> bytes:
-    """Compress data using zstd at the given level."""
+    """使用 zstd 以指定级别压缩数据。"""
     if level == CompressionLevel.NONE:
         return data
     return _COMPRESSORS[level].compress(data)
 
 
 def decompress(data: bytes) -> bytes:
-    """Decompress zstd-compressed data."""
+    """解压 zstd 压缩的数据。"""
     return _DECOMPRESSOR.decompress(data)

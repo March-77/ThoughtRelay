@@ -1,10 +1,3 @@
-"""THOUGHTRELAY realignment matrix computation and application.
-
-Ported from LatentMAS models.py:158-213. Maps hidden states from output
-space back to input embedding space for same-model latent communication.
-
-Requires torch — this module uses lazy imports so the core SDK works without it.
-"""
 """THOUGHTRELAY 重对齐矩阵计算与应用。
 
 从 LatentMAS models.py:158-213 移植而来。
@@ -23,40 +16,40 @@ from ._torch_compat import require_torch as _require_torch
 
 
 def _to_numpy(x: Any) -> np.ndarray:
-    """Convert torch.Tensor or numpy array to numpy float32."""
+    """将 torch.Tensor 或 numpy 数组转换为 numpy float32。"""
     if hasattr(x, "detach"):
         return x.detach().cpu().float().numpy()
     return np.asarray(x, dtype=np.float32)
 
 
 def _to_scalar(x: Any) -> float:
-    """Extract float from torch scalar tensor or pass through."""
+    """从 torch 标量张量中提取 float，或其他类型直接透传。"""
     if hasattr(x, "item"):
         return float(x.item())
     return float(x)
 
 
 def _softmax(x: np.ndarray, axis: int = -1) -> np.ndarray:
-    """Numerically stable softmax."""
+    """数值稳定的 softmax。"""
     x_max = np.max(x, axis=axis, keepdims=True)
     exp_x = np.exp(x - x_max)
     return exp_x / np.sum(exp_x, axis=axis, keepdims=True)
 
-# Cache directory for realignment matrices
+# 重对齐矩阵的缓存目录
 _CACHE_DIR = Path(os.environ.get("THOUGHTRELAY_CACHE_DIR", str(Path.home() / ".thoughtrelay"))) / "realign"
 
 
 def needs_realignment(model_or_config: Any) -> bool:
-    """Check whether a model needs realignment (i.e., weights are NOT tied).
+    """检查模型是否需要重对齐（即权重未绑定）。
 
-    Models with tied input/output embeddings (tie_word_embeddings=True) don't
-    need realignment because the embedding spaces are already identical.
+    绑定了输入/输出嵌入的模型（tie_word_embeddings=True）不需要
+    重对齐，因为嵌入空间已经相同。
 
-    Args:
-        model_or_config: HuggingFace model, config, or dict.
+    参数:
+        model_or_config: HuggingFace 模型、配置或字典。
 
-    Returns:
-        True if realignment is needed (weights are untied).
+    返回:
+        如果需要重对齐则返回 True（权重未绑定）。
     """
     if isinstance(model_or_config, dict):
         config_dict = model_or_config
@@ -65,38 +58,25 @@ def needs_realignment(model_or_config: Any) -> bool:
     elif hasattr(model_or_config, "to_dict"):
         config_dict = model_or_config.to_dict()
     else:
-        # Default to needing realignment if we can't determine
+        # 无法确定时默认需要重对齐
         return True
 
-    # If tie_word_embeddings is True, no realignment needed
+    # 如果 tie_word_embeddings 为 True，则不需要重对齐
     return not config_dict.get("tie_word_embeddings", False)
 
 
 def compute_target_norm(model: Any, device: Optional[str] = None) -> Any:
-    """Compute target norm from input embeddings.
-
-    This is needed even for tied-weight models: hidden states from the last
-    transformer layer have different norms than input embeddings, so we
-    always normalize to target_norm before injecting via inputs_embeds.
-
-    Args:
-        model: HuggingFace PreTrainedModel.
-        device: Target device. Defaults to model's device.
-
-    Returns:
-        Scalar tensor: mean L2 norm of input embedding vectors.
-    """
     """计算来自输入嵌入的目标范数（target norm）。
 
     即使是权重绑定的模型（tied-weight models）也需要此操作：
     来自 transformer 最后一层的隐藏状态，其范数与输入嵌入向量存在差异，
     因此我们在通过 inputs_embeds 注入前，总是先归一化到 target_norm。
 
-    Args:
+    参数:
         model: HuggingFace PreTrainedModel 模型。
         device: 目标设备，默认为模型所在的设备。
 
-    Returns:
+    返回:
         标量张量：输入嵌入向量的平均 L2 范数。
     """
     torch = _require_torch()
@@ -123,32 +103,18 @@ def compute_realignment_matrix(
     lambda_reg: float = 1e-5,
     device: Optional[str] = None,
 ) -> Tuple[Any, Any]:
-    """Compute the realignment matrix W_realign and target norm.
-
-    Solves: W_realign = (E_out^T E_out + λI)^{-1} E_out^T E_in
-
-    where E_in = input embeddings, E_out = output embeddings (lm_head).
-
-    Args:
-        model: HuggingFace PreTrainedModel.
-        lambda_reg: Regularization coefficient for the Gram matrix.
-        device: Target device. Defaults to model's device.
-
-    Returns:
-        Tuple of (W_realign tensor, target_norm scalar tensor).
-    """
     """计算重对齐矩阵 W_realign 和目标范数。
 
     求解公式：W_realign = (E_out^T E_out + λI)^{-1} E_out^T E_in
 
     其中 E_in = 输入嵌入矩阵，E_out = 输出嵌入矩阵（即 lm_head）。
 
-    Args:
+    参数:
         model: HuggingFace PreTrainedModel。
         lambda_reg: Gram 矩阵的正则化系数。
         device: 目标设备，默认为模型所在的设备。
 
-    Returns:
+    返回:
         元组 (W_realign 张量, target_norm 标量张量)。
     """
     torch = _require_torch()
@@ -189,36 +155,36 @@ def compute_realignment_matrix(
             f"Call model.resize_token_embeddings() to align them."
         )
 
-    # Gram matrix: E_out^T E_out + λI
+    # Gram 矩阵：E_out^T E_out + λI
     gram = torch.matmul(output_weight.T, output_weight)
     reg = lambda_reg * torch.eye(gram.shape[0], device=gram.device, dtype=gram.dtype)
     gram = gram + reg
 
-    # RHS: E_out^T E_in
+    # 右侧：E_out^T E_in
     rhs = torch.matmul(output_weight.T, input_weight)
 
-    # Solve: W_realign = gram^{-1} @ rhs
+    # 求解：W_realign = gram^{-1} @ rhs
     realign_matrix = torch.linalg.solve(gram, rhs)
 
-    # Target norm: mean norm of input embeddings
+    # 目标范数：输入嵌入的平均范数
     target_norm = input_weight.norm(dim=1).mean().detach()
 
     return realign_matrix, target_norm
 
 
 def normalize_to_target(hidden_state: Any, target_norm: Any) -> np.ndarray:
-    """Normalize hidden states to target norm.
+    """将隐藏状态归一化到目标范数。
 
-    This is needed for ALL models (tied and untied). Hidden states from the
-    last transformer layer have different norms than input embeddings.
-    Following LatentMAS, we always normalize before injecting via inputs_embeds.
+    所有模型（绑定和未绑定权重的）都需要此操作。来自
+    最后一个 transformer 层的隐藏状态的范数与输入嵌入不同。
+    遵循 LatentMAS，我们在通过 inputs_embeds 注入前总是先归一化。
 
-    Args:
-        hidden_state: Array-like of shape [..., hidden_dim].
-        target_norm: Target norm scalar.
+    参数:
+        hidden_state: 形状为 [..., hidden_dim] 的类数组对象。
+        target_norm: 目标范数标量。
 
-    Returns:
-        Normalized numpy array of same shape.
+    返回:
+        形状相同的归一化 numpy 数组。
     """
     h = _to_numpy(hidden_state)
     tn = _to_scalar(target_norm)
@@ -232,26 +198,6 @@ def project_to_embedding_space(
     embed_weight: Any,
     temperature: float = 1.0,
 ) -> np.ndarray:
-    """Project hidden states to embedding space via softmax soft embedding.
-
-    For tied-weight models, simple normalization doesn't work because hidden
-    states from the last transformer layer have very different directional
-    structure (cosine similarity ~0.24 to nearest embedding). Instead, we:
-    1. Compute logits: hidden @ W^T
-    2. Apply softmax to get probability distribution over vocabulary
-    3. Compute weighted average of embeddings: probs @ W
-
-    This produces a valid embedding vector (cosine similarity ~1.0 to nearest
-    embedding) that the model can understand when injected via inputs_embeds.
-
-    Args:
-        hidden_state: Array-like of shape [..., hidden_dim].
-        embed_weight: Embedding weight matrix [vocab_size, hidden_dim].
-        temperature: Softmax temperature. Lower = sharper (closer to argmax).
-
-    Returns:
-        Soft embedding numpy array of same shape as hidden_state.
-    """
     """通过 softmax 软嵌入将隐藏状态投影到嵌入空间。
 
     对于权重绑定的模型（tied-weight models），单纯的归一化是无效的，
@@ -266,12 +212,12 @@ def project_to_embedding_space(
     这样可以产生一个有效的嵌入向量（与最近嵌入向量的余弦相似度接近 ~1.0），
     当通过 inputs_embeds 注入模型时，模型能够很好地理解它。
 
-    Args:
+    参数:
         hidden_state: 类数组对象，形状为 [..., hidden_dim]。
         embed_weight: 嵌入权重矩阵，形状 [vocab_size, hidden_dim]。
         temperature: softmax 温度。温度越低越尖锐（越接近 argmax）。
 
-    Returns:
+    返回:
         与 hidden_state 形状相同的软嵌入 numpy 数组。
     """
     h = _to_numpy(hidden_state)
@@ -287,18 +233,18 @@ def apply_realignment(
     w_realign: Any,
     target_norm: Any,
 ) -> np.ndarray:
-    """Apply realignment to hidden states.
+    """对隐藏状态应用重对齐。
 
-    Projects hidden states from output space to input embedding space,
-    then normalizes to match input embedding norm.
+    将隐藏状态从输出空间投影到输入嵌入空间，
+    然后归一化以匹配输入嵌入范数。
 
-    Args:
-        hidden_state: Array-like of shape [..., hidden_dim].
-        w_realign: Realignment matrix of shape [hidden_dim, hidden_dim].
-        target_norm: Target norm scalar.
+    参数:
+        hidden_state: 形状为 [..., hidden_dim] 的类数组对象。
+        w_realign: 形状为 [hidden_dim, hidden_dim] 的重对齐矩阵。
+        target_norm: 目标范数标量。
 
-    Returns:
-        Realigned numpy array of same shape.
+    返回:
+        形状相同的已重对齐 numpy 数组。
     """
     h = _to_numpy(hidden_state)
     w = _to_numpy(w_realign)
@@ -316,16 +262,16 @@ def save_realignment_matrix(
     model_hash: str,
     cache_dir: Optional[Path] = None,
 ) -> Path:
-    """Save realignment matrix to disk cache.
+    """将重对齐矩阵保存到磁盘缓存。
 
-    Args:
-        w_realign: Realignment matrix tensor.
-        target_norm: Target norm scalar tensor.
-        model_hash: Model config hash for filename.
-        cache_dir: Override cache directory.
+    参数:
+        w_realign: 重对齐矩阵张量。
+        target_norm: 目标范数标量张量。
+        model_hash: 模型配置哈希值，用于文件名。
+        cache_dir: 覆盖缓存目录。
 
-    Returns:
-        Path to the saved file.
+    返回:
+        保存文件的路径。
     """
     torch = _require_torch()
 
@@ -342,15 +288,15 @@ def load_realignment_matrix(
     device: str = "cpu",
     cache_dir: Optional[Path] = None,
 ) -> Optional[Tuple[Any, Any]]:
-    """Load realignment matrix from disk cache.
+    """从磁盘缓存加载重对齐矩阵。
 
-    Args:
-        model_hash: Model config hash.
-        device: Target device for loaded tensors.
-        cache_dir: Override cache directory.
+    参数:
+        model_hash: 模型配置哈希值。
+        device: 加载张量的目标设备。
+        cache_dir: 覆盖缓存目录。
 
-    Returns:
-        Tuple of (W_realign, target_norm) or None if not cached.
+    返回:
+        元组 (W_realign, target_norm)，如果未缓存则返回 None。
     """
     torch = _require_torch()
 
@@ -370,25 +316,25 @@ def get_or_compute_realignment(
     device: Optional[str] = None,
     cache_dir: Optional[Path] = None,
 ) -> Tuple[Any, Any]:
-    """Load realignment matrix from cache, or compute and save it.
+    """从缓存加载重对齐矩阵，如果不存在则计算并保存。
 
-    Args:
-        model: HuggingFace PreTrainedModel.
-        model_hash: Model config hash for cache lookup.
-        device: Target device.
-        cache_dir: Override cache directory.
+    参数:
+        model: HuggingFace PreTrainedModel。
+        model_hash: 模型配置哈希值，用于缓存查找。
+        device: 目标设备。
+        cache_dir: 覆盖缓存目录。
 
-    Returns:
-        Tuple of (W_realign, target_norm).
+    返回:
+        元组 (W_realign, target_norm)。
     """
     target_device = device or str(next(model.parameters()).device)
 
-    # Try loading from cache
+    # 尝试从缓存加载
     cached = load_realignment_matrix(model_hash, device=target_device, cache_dir=cache_dir)
     if cached is not None:
         return cached
 
-    # Compute and save
+    # 计算并保存
     w_realign, target_norm = compute_realignment_matrix(model, device=target_device)
     save_realignment_matrix(w_realign, target_norm, model_hash, cache_dir=cache_dir)
 

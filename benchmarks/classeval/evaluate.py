@@ -1,4 +1,4 @@
-"""ClassEval code evaluation: extract methods, assemble classes, execute tests."""
+"""ClassEval 代码评估: 提取方法、组装类、执行测试。"""
 
 import re
 import subprocess
@@ -18,24 +18,24 @@ def extract_method_code(text: str, method_name: str) -> str:
 
     Returns the method code (def line + body) indented at class level (4 spaces).
     """
-    # Strip markdown fences if present
+    # 如果存在 markdown 围栏则去除
     fenced = re.findall(r"```(?:python)?\s*\n?(.*?)```", text, re.DOTALL)
     if fenced:
         code = fenced[-1].strip()
     else:
         code = text.strip()
 
-    # If the output contains the method def, extract it
-    # Match 'def method_name(' possibly with leading whitespace
+    # 如果输出包含方法定义，则提取它
+    # 匹配 'def method_name('，可能有前导空白
     pattern = rf"^(\s*def\s+{re.escape(method_name)}\s*\(.*)"
     match = re.search(pattern, code, re.MULTILINE | re.DOTALL)
     if match:
-        # Extract from the def line to the end, or until the next top-level def
+        # 从 def 行提取到末尾，或直到下一个顶层 def
         method_block = match.group(0)
-        # Find where the next def at the same or lower indentation starts
+        # 找到相同或更低缩进级别的下一个 def 的起始位置
         lines = method_block.split("\n")
         if lines:
-            # Determine indentation of the def line
+            # 确定 def 行的缩进
             def_indent = len(lines[0]) - len(lines[0].lstrip())
             result_lines = [lines[0]]
             for line in lines[1:]:
@@ -47,9 +47,9 @@ def extract_method_code(text: str, method_name: str) -> str:
                 result_lines.append(line)
             code = "\n".join(result_lines)
 
-    # Normalize indentation to 4 spaces (class-level method)
+    # 将缩进规范化为 4 个空格（类级别方法）
     code = textwrap.dedent(code)
-    # Re-indent to 4 spaces
+    # 重新缩进为 4 个空格
     lines = code.split("\n")
     indented_lines = []
     for line in lines:
@@ -65,20 +65,20 @@ def extract_class_code(text: str, class_name: str) -> str:
 
     Used by the direct pipeline where the model generates the entire class.
     """
-    # Strip markdown fences if present
+    # 如果存在 markdown 围栏则去除
     fenced = re.findall(r"```(?:python)?\s*\n?(.*?)```", text, re.DOTALL)
     if fenced:
         code = fenced[-1].strip()
     else:
         code = text.strip()
 
-    # Try to find the class definition
+    # 尝试找到类定义
     pattern = rf"^(\s*class\s+{re.escape(class_name)}\s*[\(:].*)"
     match = re.search(pattern, code, re.MULTILINE | re.DOTALL)
     if match:
         return match.group(0).strip()
 
-    # If no class def found, return the whole code block
+    # 如果没有找到类定义，返回整个代码块
     return code
 
 
@@ -109,22 +109,22 @@ def assemble_class(
     Returns:
         Complete executable class code with imports.
     """
-    # Extract the class header and constructor from the skeleton.
-    # Everything up to (but not including) the first non-__init__ method def.
+    # 从骨架中提取类头和构造函数。
+    # 到（但不包括）第一个非 __init__ 方法定义的所有内容。
     lines = skeleton.split("\n")
     header_lines = []
     i = 0
 
-    # Collect imports and class preamble (comments, decorators, class def)
-    # until we reach the first method definition
+    # 收集导入和类前导部分（注释、装饰器、类定义）
+    # 直到我们到达第一个方法定义
     while i < len(lines):
         line = lines[i]
         stripped = line.strip()
 
-        # Check if this is a method def (not __init__)
+        # 检查这是否是方法定义（非 __init__）
         if re.match(r"    def\s+(?!__init__)\w+\s*\(", line):
             break
-        # Check if this is a decorator before a non-init method
+        # 检查这是否是非 init 方法前的装饰器
         if stripped.startswith("@") and i + 1 < len(lines):
             next_line = lines[i + 1]
             if re.match(r"    def\s+(?!__init__)\w+\s*\(", next_line):
@@ -135,7 +135,7 @@ def assemble_class(
 
     header = "\n".join(header_lines).rstrip()
 
-    # Build the method name -> decorator mapping from the skeleton
+    # 从骨架构建方法名 -> 装饰器映射
     decorators = {}
     for j, line in enumerate(lines):
         stripped = line.strip()
@@ -143,9 +143,9 @@ def assemble_class(
             next_stripped = lines[j + 1].strip()
             m = re.match(r"def\s+(\w+)\s*\(", next_stripped)
             if m:
-                decorators[m.group(1)] = line  # preserve original indentation
+                decorators[m.group(1)] = line  # 保留原始缩进
 
-    # Append generated methods
+    # 附加生成的方法
     method_sections = []
     for method_name, method_code in generated_methods.items():
         if not method_code or not method_code.strip():
@@ -154,7 +154,7 @@ def assemble_class(
         # Add decorator if the skeleton had one for this method
         if method_name in decorators:
             decorator_line = decorators[method_name]
-            # Only add if the generated code doesn't already include it
+            # 仅在生成代码尚未包含时添加
             if "@" not in method_code.split("\n")[0]:
                 section = decorator_line + "\n"
         section += method_code
@@ -165,7 +165,7 @@ def assemble_class(
         class_code += "\n\n" + "\n\n".join(method_sections)
     class_code = class_code.rstrip() + "\n"
 
-    # Ensure imports are present
+    # 确保导入存在
     if import_statement.strip():
         for line in reversed(import_statement.strip().split("\n")):
             line = line.strip()
@@ -193,8 +193,8 @@ def execute_tests(
         Dict with 'passed' (bool), 'error' (str or None),
         'tests_passed' (int), 'tests_total' (int)
     """
-    # The class_code already has imports prepended by assemble_class.
-    # Test code may need the same imports.
+    # class_code 已经由 assemble_class 添加了导入。
+    # 测试代码可能需要相同的导入。
     full_code = class_code + "\n\n" + test_code
 
     with tempfile.NamedTemporaryFile(
@@ -256,7 +256,7 @@ def check_correct(
 
 
 def compute_accuracy(results: List[Dict]) -> Dict:
-    """Compute class-level pass rate."""
+    """计算类级别通过率。"""
     total = len(results)
     if total == 0:
         return {"pass_at_1": 0.0, "passed": 0, "total": 0}
@@ -270,7 +270,7 @@ def compute_accuracy(results: List[Dict]) -> Dict:
 
 
 def compute_method_accuracy(results: List[Dict]) -> Dict:
-    """Compute method-level pass rate across all classes."""
+    """计算所有类的方法级别通过率。"""
     total_methods = 0
     passed_methods = 0
     for r in results:

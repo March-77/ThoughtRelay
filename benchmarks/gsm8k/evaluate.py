@@ -1,4 +1,4 @@
-"""GSM8K answer extraction and accuracy evaluation."""
+"""GSM8K 答案提取和准确率评估。"""
 
 import math
 import re
@@ -6,9 +6,9 @@ from typing import Dict, List, Optional
 
 
 def extract_gsm8k_answer(text: str) -> Optional[str]:
-    r"""Extract numeric answer from model output.
+    r"""从模型输出中提取数值答案。
 
-    Priority order:
+    优先级顺序:
     1. \boxed{...} — the explicitly requested format
     2. "#### <number>" — GSM8K convention some models learn
     3. "the answer is <number>" — common natural language pattern
@@ -53,7 +53,7 @@ def extract_gsm8k_answer(text: str) -> Optional[str]:
 
 
 def extract_gold(solution: str) -> Optional[str]:
-    """Extract gold answer from GSM8K solution string (#### <number>)."""
+    """从 GSM8K 解答字符串中提取标准答案 (#### <number>)。"""
     match = re.search(r"####\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?)", solution)
     if match:
         return match.group(1).replace(",", "")
@@ -61,18 +61,18 @@ def extract_gold(solution: str) -> Optional[str]:
 
 
 def normalize_answer(ans: Optional[str]) -> Optional[str]:
-    """Normalize an answer string for comparison."""
+    """规范化答案字符串以用于比较。"""
     if ans is None:
         return None
     ans = ans.strip().lower().replace(",", "")
-    # Remove trailing .0 for integer comparison
+    # 去除尾部的 .0 以用于整数比较
     if ans.endswith(".0"):
         ans = ans[:-2]
     return ans
 
 
 def check_correct(prediction: Optional[str], gold: Optional[str]) -> bool:
-    """Check if prediction matches gold answer."""
+    """检查预测值是否匹配标准答案。"""
     pred = normalize_answer(prediction)
     gold = normalize_answer(gold)
     if pred is None or gold is None:
@@ -81,7 +81,7 @@ def check_correct(prediction: Optional[str], gold: Optional[str]) -> bool:
 
 
 def compute_accuracy(results: List[Dict]) -> Dict:
-    """Compute accuracy with Wilson score 95% CI from a list of results."""
+    """从结果列表中计算带 Wilson 分数 95% 置信区间的准确率。"""
     total = len(results)
     if total == 0:
         return {"accuracy": 0.0, "correct": 0, "total": 0,
@@ -90,7 +90,7 @@ def compute_accuracy(results: List[Dict]) -> Dict:
     correct = sum(1 for r in results if r.get("correct", False))
     acc = correct / total
 
-    # Wilson score interval
+    # Wilson 分数区间
     z = 1.96
     denom = 1 + z**2 / total
     center = (acc + z**2 / (2 * total)) / denom
@@ -106,12 +106,12 @@ def compute_accuracy(results: List[Dict]) -> Dict:
 
 
 def _mean(vals: list) -> float:
-    """Safe mean of a list, returns 0 if empty."""
+    """安全计算列表均值，空列表返回 0。"""
     return sum(vals) / len(vals) if vals else 0
 
 
 def _get_field(results: List[Dict], key: str) -> list:
-    """Extract non-None values for a key from results."""
+    """从结果中提取某键的非 None 值。"""
     return [r[key] for r in results if r.get(key) is not None]
 
 
@@ -121,10 +121,10 @@ def print_summary(
     direct_results: Optional[List[Dict]] = None,
     agreement: Optional[Dict] = None,
 ) -> str:
-    """Print a formatted comparison summary and return it as a string."""
+    """打印格式化的比较摘要并返回为字符串。"""
     lines = []
 
-    # Collect all available modes
+    # 收集所有可用模式
     modes: List[tuple] = []  # (label, col_width, results)
     if direct_results is not None:
         modes.append(("Direct", 13, direct_results))
@@ -187,7 +187,7 @@ def print_summary(
     if has_tps:
         lines.append(row)
 
-    # Peak GPU memory
+    # 峰值 GPU 显存
     row = f"| {'Mean peak GPU memory (MB)':<30} |"
     has_mem = False
     for _, w, res in modes:

@@ -27,19 +27,19 @@ def extract_code(text: str) -> str:
 
     Returns the extracted code string.
     """
-    # Try markdown fences first
+    # 先尝试 markdown 围栏
     fenced = re.findall(r"```(?:python)?\s*\n?(.*?)```", text, re.DOTALL)
     if fenced:
         # Use the last fenced block (models sometimes output multiple)
         return fenced[-1].strip()
 
-    # If the output contains a class or def, extract from there
-    # Find the first 'class ' or 'def ' and take everything from there
+    # 如果输出包含 class 或 def，则从那里提取
+    # 找到第一个 'class ' 或 'def ' 并从那里获取所有内容
     match = re.search(r"^(class\s|def\s)", text, re.MULTILINE)
     if match:
         return text[match.start():].strip()
 
-    # Fall back to entire text
+    # 回退到整个文本
     return text.strip()
 
 
@@ -82,25 +82,25 @@ def _build_comparison_script(
     """
     method_name = _extract_method_name(solution_code)
     if method_name is None:
-        # Try extracting from generated code as fallback
+        # 尝试从生成代码中提取作为回退
         method_name = _extract_method_name(generated_code)
     if method_name is None:
         return None
 
-    # Parse example inputs from the examples field
+    # 从示例字段解析示例输入
     parsed_inputs = _parse_example_inputs(examples, method_name)
     if not parsed_inputs:
         return None
 
-    # Verify both codes contain a Solution class (LeetCode pattern)
+    # 验证两个代码都包含 Solution 类（LeetCode 模式）
     if "class Solution" not in solution_code:
         return None
     if "class Solution" not in generated_code:
         return None
 
-    # Build the comparison script
-    # We import both solutions under different names, call the method,
-    # and compare outputs.
+    # 构建比较脚本
+    # 我们在不同名称下导入两个解决方案，调用方法，
+    # 并比较输出。
     lines = [
         "import sys",
         "from typing import List, Optional, Tuple, Dict, Set",
@@ -115,14 +115,14 @@ def _build_comparison_script(
         "# --- Reference Solution ---",
     ]
 
-    # Rename Solution class in reference code
+    # 重命名参考代码中的 Solution 类
     ref_code = solution_code.replace("class Solution", "class ReferenceSolution", 1)
     lines.append(ref_code)
 
     lines.append("")
     lines.append("# --- Generated Solution ---")
 
-    # Rename Solution class in generated code
+    # 重命名生成代码中的 Solution 类
     gen_code = generated_code.replace("class Solution", "class GeneratedSolution", 1)
     lines.append(gen_code)
 
@@ -249,14 +249,14 @@ def _parse_input_assignments(input_str: str) -> List[str]:
     if current:
         assignments.append("".join(current).strip())
 
-    # Extract values from "var = value" assignments
+    # 从 "var = value" 赋值中提取值
     values = []
     for assignment in assignments:
         eq_match = re.match(r'[a-zA-Z_]\w*\s*=\s*(.*)', assignment, re.DOTALL)
         if eq_match:
             values.append(eq_match.group(1).strip())
         else:
-            # No variable name, treat entire thing as a value
+            # 没有变量名，将整个内容视为值
             values.append(assignment.strip())
 
     return values
@@ -357,7 +357,7 @@ def check_correct(
     """
     code = extract_code(generated_text)
 
-    # Try comparison-based evaluation first
+    # 先尝试基于比较的评估
     script = _build_comparison_script(code, solution, examples)
     if script is not None:
         result = execute_script(script, timeout=timeout)
@@ -365,7 +365,7 @@ def check_correct(
         result["eval_method"] = "comparison"
         return result
 
-    # Fall back to syntax-only validation
+    # 回退到仅语法验证
     script = _build_solution_match_script(code, solution)
     result = execute_script(script, timeout=timeout)
     result["code"] = code
@@ -374,7 +374,7 @@ def check_correct(
 
 
 def compute_accuracy(results: List[Dict]) -> Dict:
-    """Compute pass@1 accuracy."""
+    """计算 pass@1 准确率。"""
     total = len(results)
     if total == 0:
         return {"pass_at_1": 0.0, "passed": 0, "total": 0}

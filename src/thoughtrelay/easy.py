@@ -1,27 +1,27 @@
-"""Easy API: thoughtrelay.think() and thoughtrelay.generate().
+"""Easy API：thoughtrelay.think() 和 thoughtrelay.generate()。
 
     import thoughtrelay
 
-    # With any connector (Ollama, llama.cpp, etc.)
+    # 使用任意连接器（Ollama、llama.cpp 等）
     from thoughtrelay import OllamaConnector
     conn = OllamaConnector.from_ollama("qwen2.5:7b")
     context = thoughtrelay.think("Analyze this", model=conn)
     answer = thoughtrelay.generate("Solve it", model=conn, context=context)
 
-    # With a HuggingFace model name (auto-creates connector)
+    # 使用 HuggingFace 模型名称（自动创建连接器）
     context = thoughtrelay.think("Analyze this", model="Qwen/Qwen2.5-7B-Instruct")
     answer = thoughtrelay.generate("Solve it", model="Qwen/Qwen2.5-7B-Instruct", context=context)
 
-    # Or do both in one call
+    # 或者一次调用完成
     answer = thoughtrelay.generate("Analyze and solve: 24*17+3", model=conn)
 
-For direct connector access (advanced):
+高级用法（直接使用连接器）：
     connector = thoughtrelay.HuggingFaceConnector.from_pretrained("Qwen/...")
     context = connector.think("...", steps=20)
     answer = connector.generate("...", context=context)
 
-Async variants (``thoughtrelay.athink()`` / ``thoughtrelay.agenerate()``) are planned
-for a future release.
+异步变体（``thoughtrelay.athink()`` / ``thoughtrelay.agenerate()``）计划
+在未来版本中提供。
 """
 
 import logging
@@ -40,13 +40,13 @@ from .results import GenerateResult, ThinkResult
 
 logger = logging.getLogger(__name__)
 
-# Type alias for model specification: name (str) or pre-built connector.
+# 模型规范的类型别名：名称（str）或预构建的连接器。
 ModelSpec = Union[str, "EngineConnector"]
-"""A model specifier: HuggingFace model name (str) or EngineConnector instance."""
+"""模型说明符：HuggingFace 模型名称（str）或 EngineConnector 实例。"""
 
 
 # ---------------------------------------------------------------------------
-# Connector caching
+# 连接器缓存
 # ---------------------------------------------------------------------------
 
 _connector_cache: Dict[str, Any] = {}
@@ -54,11 +54,11 @@ _connector_lock = threading.Lock()
 
 
 def _get_or_create_connector(model_name: str) -> Any:
-    """Get or create a cached HuggingFaceConnector.
+    """获取或创建缓存的 HuggingFaceConnector。
 
-    Called when ``model=`` receives a string.  The connector is cached
-    by name so repeated calls reuse the same instance.  Always creates
-    a HuggingFaceConnector (requires ``thoughtrelay[hf]``).
+    当 ``model=`` 接收到字符串时调用。连接器按名称缓存，
+    以便重复调用复用同一实例。始终创建 HuggingFaceConnector
+    （需要 ``thoughtrelay[hf]``）。
     """
     with _connector_lock:
         if model_name in _connector_cache:
@@ -74,16 +74,16 @@ def _get_or_create_connector(model_name: str) -> Any:
 
 
 def clear_cache() -> None:
-    """Free cached connectors to reclaim memory."""
+    """释放缓存的连接器以回收内存。"""
     with _connector_lock:
         _connector_cache.clear()
 
 
 def _resolve_model(model: Any) -> Any:
-    """Resolve a model specifier to a connector instance.
+    """将模型说明符解析为连接器实例。
 
-    - ``str``: auto-creates and caches a HuggingFaceConnector (requires thoughtrelay[hf]).
-    - ``EngineConnector``: returned as-is (caller owns lifecycle).
+    - ``str``：自动创建并缓存 HuggingFaceConnector（需要 thoughtrelay[hf]）。
+    - ``EngineConnector``：原样返回（调用方管理生命周期）。
     """
     if isinstance(model, str):
         return _get_or_create_connector(model)
@@ -92,13 +92,13 @@ def _resolve_model(model: Any) -> Any:
         return model
     from .errors import ConfigurationError
     raise ConfigurationError(
-        f"model= must be a model name (str) or EngineConnector instance, "
-        f"got {type(model).__name__}"
+        f"model= 必须是模型名称（str）或 EngineConnector 实例，"
+        f"收到 {type(model).__name__}"
     )
 
 
 def _resolve_model_label(model: Any) -> str:
-    """Derive a human-readable model label for metrics and logging."""
+    """为指标和日志生成人类可读的模型标签。"""
     if model is None:
         return "unknown"
     if isinstance(model, str):
@@ -126,36 +126,36 @@ def think(
     collect_metrics: bool = False,
     debug_config: Optional["DebugConfig"] = None,
 ) -> ThinkResult:
-    """Run latent thinking steps on a prompt.
+    """对提示词运行潜在思考步骤。
 
-    Returns a :class:`ThinkResult` that wraps an THOUGHTRELAYContext.  Attribute
-    access is delegated to the context, so ``result.past_key_values``
-    works.  Tuple unpacking is supported for backward compatibility::
+    返回一个包装了 THOUGHTRELAYContext 的 :class:`ThinkResult`。
+    属性访问委托给上下文，因此 ``result.past_key_values`` 可用。
+    支持元组解包以保持向后兼容::
 
         context, metrics = thoughtrelay.think(..., collect_metrics=True)
 
-    Examples::
+    示例::
 
-        # With a connector (any backend)
+        # 使用连接器（任意后端）
         from thoughtrelay import OllamaConnector
         conn = OllamaConnector.from_ollama("qwen2.5:7b")
         result = thoughtrelay.think("Analyze this", model=conn)
 
-        # With a model name (auto-creates HuggingFace backend)
+        # 使用模型名称（自动创建 HuggingFace 后端）
         result = thoughtrelay.think("Analyze this", model="Qwen/Qwen2.5-7B-Instruct")
 
-    Args:
-        prompt: The text prompt to think about.
-        model: A model name (str, auto-creates HuggingFaceConnector) or
-            an :class:`EngineConnector` instance (any backend).
-        steps: Number of latent thinking steps. Default 20.
-        context: Prior THOUGHTRELAYContext or ThinkResult to continue from.
-        collect_metrics: If True, populate ``result.metrics``.
-        debug_config: Enable debug diagnostics via ``DebugConfig``.
-            Implies ``collect_metrics=True``.
+    参数:
+        prompt: 要思考的文本提示词。
+        model: 模型名称（str，自动创建 HuggingFaceConnector）或
+            :class:`EngineConnector` 实例（任意后端）。
+        steps: 潜在思考步数。默认 20。
+        context: 先前的 THOUGHTRELAYContext 或 ThinkResult，用于继续思考。
+        collect_metrics: 如果为 True，填充 ``result.metrics``。
+        debug_config: 通过 ``DebugConfig`` 启用调试诊断。
+            隐含 ``collect_metrics=True``。
 
-    Returns:
-        ThinkResult wrapping the THOUGHTRELAYContext and optional metrics.
+    返回:
+        包装了 THOUGHTRELAYContext 和可选指标的 ThinkResult。
     """
     t_start = _time.perf_counter()
 
@@ -171,7 +171,7 @@ def think(
     if debug_config is not None:
         collect_metrics = True
 
-    # Unwrap ThinkResult if passed as context (backward compat)
+    # 解包 ThinkResult（如果作为 context 传入，向后兼容）
     if isinstance(context, ThinkResult):
         context = context.context
 
@@ -241,60 +241,58 @@ def generate(
     temperature: float = 0.7,
     collect_metrics: bool = False,
     debug_config: Optional["DebugConfig"] = None,
-    # Deprecated — use ``prompt`` instead
+    # 已废弃 — 使用 ``prompt`` 代替
     content: Optional[str] = None,
 ) -> GenerateResult:
-    """Think about a prompt, optionally store/retrieve context, and generate text.
+    """对提示词进行思考，可选地存储/获取上下文，并生成文本。
 
-    With a connector::
+    使用连接器::
 
         from thoughtrelay import OllamaConnector
         conn = OllamaConnector.from_ollama("qwen2.5:7b")
         text = thoughtrelay.generate("Solve: 2+2", model=conn)
 
-    With a model name::
+    使用模型名称::
 
         text = thoughtrelay.generate("Solve: 2+2", model="Qwen/Qwen2.5-7B-Instruct")
 
-    Cross-model::
+    跨模型::
 
         text = thoughtrelay.generate("Solve: 2+2", model=target_conn,
                             source_model=source_conn, cross_model=True)
 
-    With context store for multi-turn::
+    使用上下文存储实现多轮对话::
 
         text = thoughtrelay.generate("Solve: 2+2", model=conn, store=store,
                             store_key="agent-a")
 
-    Args:
-        prompt: The prompt text.
-        model: A model name (str, auto-creates HuggingFaceConnector) or
-            an :class:`EngineConnector` instance (any backend).
-        source_model: Source model for cross-model projection.  Accepts
-            the same types as ``model``.
-        cross_model: Must be True to enable cross-model projection.
-            Cross-model (Rosetta Stone) is experimental — accuracy varies
-            by task type (structured tasks like math/code work well,
-            comprehension tasks may degrade). Default False.
-        steps: Number of latent thinking steps. Default 20. Set to 0 for
-            text-only generation without latent context.
-        context: Prior THOUGHTRELAYContext to continue from.
-        store: A ``ContextStore`` instance for automatic context management.
-        store_key: Store the context under this key after thinking.
-        prior_key: Retrieve prior context from store under this key.
-        max_new_tokens: Max tokens for generation.
-        temperature: Sampling temperature.
-        collect_metrics: If True, populate ``result.metrics`` with
-            a ``GenerateMetrics`` instance.
-        debug_config: Enable debug diagnostics via ``DebugConfig``.
-            Implies ``collect_metrics=True``.
-        content: **Deprecated.** Use ``prompt`` instead. Will be removed in v2.0.
+    参数:
+        prompt: 提示词文本。
+        model: 模型名称（str，自动创建 HuggingFaceConnector）或
+            :class:`EngineConnector` 实例（任意后端）。
+        source_model: 用于跨模型投影的源模型。接受与 ``model`` 相同的类型。
+        cross_model: 必须为 True 才能启用跨模型投影。
+            跨模型（Rosetta Stone）是实验性功能——准确性因任务类型而异
+            （结构化任务如数学/代码效果好，理解类任务可能下降）。默认 False。
+        steps: 潜在思考步数。默认 20。设为 0 表示不使用潜在上下文的
+            纯文本生成。
+        context: 用于继续思考的先前的 THOUGHTRELAYContext。
+        store: 用于自动上下文管理的 ``ContextStore`` 实例。
+        store_key: 思考后在此键下存储上下文。
+        prior_key: 在存储中从此键下获取先前的上下文。
+        max_new_tokens: 生成的最大 token 数。
+        temperature: 采样温度。
+        collect_metrics: 如果为 True，填充 ``result.metrics`` 为
+            ``GenerateMetrics`` 实例。
+        debug_config: 通过 ``DebugConfig`` 启用调试诊断。
+            隐含 ``collect_metrics=True``。
+        content: **已废弃。** 请使用 ``prompt``。将在 v2.0 中移除。
 
-    Returns:
-        GenerateResult (subclass of str).  Access metrics via
-        ``result.metrics`` (None when ``collect_metrics=False``).
+    返回:
+        GenerateResult（str 的子类）。通过 ``result.metrics`` 访问指标
+        （``collect_metrics=False`` 时为 None）。
     """
-    # Handle deprecated content= parameter
+    # 处理已废弃的 content= 参数
     if content is not None:
         import warnings as _w
         _w.warn(
@@ -323,7 +321,7 @@ def generate(
     if debug_config is not None:
         collect_metrics = True
 
-    # Unwrap ThinkResult if passed as context (backward compat)
+    # 解包 ThinkResult（如果作为 context 传入，向后兼容）
     if isinstance(context, ThinkResult):
         context = context.context
 
@@ -338,7 +336,7 @@ def generate(
             source_model=source_label,
         )
 
-    # Cross-model path: think on source, project to target
+    # 跨模型路径：在源模型上思考，投影到目标模型
     if source_model is not None and not cross_model:
         import warnings as _warnings
         _warnings.warn(
@@ -359,7 +357,7 @@ def generate(
         resolved_source = _resolve_model(source_model)
         resolved_target = _resolve_model(model)
 
-        # Validate source can think (only needed when no context provided)
+        # 验证源模型支持思考（仅在未提供上下文时需要）
         if steps > 0 and context is None and not getattr(resolved_source, "can_think", False):
             raise ConfigurationError(
                 f"{type(resolved_source).__name__} does not support latent thinking "
@@ -367,13 +365,13 @@ def generate(
                 f"or provide context= from a prior think() call."
             )
 
-        # Retrieve prior context from store
+        # 从存储中获取先前的上下文
         if prior_key is not None and store is not None:
             prior = store.get(prior_key)
             if prior is not None:
                 context = prior
 
-        # Use caller-provided context, or think to create one
+        # 使用调用方提供的上下文，或通过思考创建一个
         t_think = _time.perf_counter()
         if context is not None:
             source_context = context
@@ -386,7 +384,7 @@ def generate(
             source_context = None
         think_duration = _time.perf_counter() - t_think
 
-        # Store context
+        # 存储上下文
         stored = False
         if store_key is not None and store is not None and source_context is not None:
             store.store(store_key, source_context)
@@ -410,7 +408,7 @@ def generate(
             _time.perf_counter() - t_start,
         )
 
-        # Compare mode
+        # 对比模式
         if debug_config is not None and debug_config.compare:
             _run_compare(diagnostics, resolved_target, prompt, text,
                          max_new_tokens, temperature)
@@ -435,10 +433,10 @@ def generate(
 
         return GenerateResult(text, metrics=metrics)
 
-    # Same-model path
+    # 同模型路径
     resolved = _resolve_model(model)
 
-    # Validate can_think when latent steps are requested
+    # 验证请求潜在步骤时是否支持思考
     if steps > 0 and not getattr(resolved, "can_think", False):
         raise ConfigurationError(
             f"{type(resolved).__name__} does not support latent thinking "
@@ -447,13 +445,13 @@ def generate(
             f"(HuggingFaceConnector, LlamaCppConnector, OllamaConnector)."
         )
 
-    # Retrieve prior context from store
+    # 从存储中获取先前的上下文
     if prior_key is not None and store is not None:
         prior = store.get(prior_key)
         if prior is not None:
             context = prior
 
-    # Think — call connector directly to share the same diagnostics object
+    # 思考 — 直接调用连接器以共享同一个诊断对象
     t_think = _time.perf_counter()
     if steps > 0:
         thoughtrelay_context = resolved.think(
@@ -464,13 +462,13 @@ def generate(
         thoughtrelay_context = context
     think_duration = _time.perf_counter() - t_think
 
-    # Store context
+    # 存储上下文
     stored = False
     if store_key is not None and store is not None and thoughtrelay_context is not None:
         store.store(store_key, thoughtrelay_context)
         stored = True
 
-    # Generate text (connector already obtained above)
+    # 生成文本（连接器已在上方获取）
     t_gen = _time.perf_counter()
     text = resolved.generate(
         prompt,
@@ -490,7 +488,7 @@ def generate(
         think_duration, generate_duration, _time.perf_counter() - t_start,
     )
 
-    # Compare mode
+    # 对比模式
     if debug_config is not None and debug_config.compare:
         _run_compare(diagnostics, resolved, prompt, text, max_new_tokens, temperature)
 
@@ -523,7 +521,7 @@ def _run_compare(
     max_new_tokens: int,
     temperature: float,
 ) -> None:
-    """Generate text-only baseline and compare with latent output."""
+    """生成纯文本基线并与潜在输出进行对比。"""
     if diagnostics is None:
         return
     try:
@@ -541,7 +539,7 @@ def _run_compare(
 
 
 def _compute_word_overlap(a: str, b: str) -> float:
-    """Return word overlap ratio between two strings (0.0 to 1.0)."""
+    """返回两个字符串之间的词汇重叠比率（0.0 到 1.0）。"""
     words_a = set(a.lower().split())
     words_b = set(b.lower().split())
     if not words_a and not words_b:
@@ -557,19 +555,19 @@ def _compute_word_overlap(a: str, b: str) -> float:
 
 
 def inspect(data: bytes) -> "InspectResult":
-    """Inspect an THOUGHTRELAY binary payload without loading models.
+    """在不加载模型的情况下检查 THOUGHTRELAY 二进制负载。
 
-    Decodes the header and metadata from raw THOUGHTRELAY wire bytes. Useful for
-    debugging wire payloads, logging, and observability tools.
+    从原始 THOUGHTRELAY 线格式字节中解码头部和元数据。适用于
+    调试线格式负载、日志记录和可观测性工具。
 
-    Args:
-        data: Raw THOUGHTRELAY binary bytes (from ``THOUGHTRELAYContext.to_bytes()`` or wire).
+    参数:
+        data: 原始 THOUGHTRELAY 二进制字节（来自 ``THOUGHTRELAYContext.to_bytes()`` 或传输层）。
 
-    Returns:
-        InspectResult with decoded header/metadata fields.
+    返回:
+        包含已解码头部/元数据字段的 InspectResult。
 
-    Raises:
-        DecodeError: If data is not valid THOUGHTRELAY binary.
+    异常:
+        DecodeError: 如果数据不是有效的 THOUGHTRELAY 二进制格式。
     """
     from .codec import decode as thoughtrelay_decode
     from .results import InspectResult

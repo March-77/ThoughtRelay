@@ -7,19 +7,19 @@ Evaluation: run generated code against example test cases (pass@1).
 Python-only subset (cpp/java filtered out -- no compilers needed).
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/debugbench/run_debugbench.py --mode all --max_samples 10 --verbose
 
-    # Direct single-agent baseline only
+    # 仅直接单 Agent 基线
     python benchmarks/debugbench/run_debugbench.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/debugbench/run_debugbench.py --mode both --verbose
 
-    # Filter by difficulty level
+    # 按难度级别筛选
     python benchmarks/debugbench/run_debugbench.py --mode all --level easy --max_samples 20
 
-    # Filter by bug category
+    # 按 bug 类别筛选
     python benchmarks/debugbench/run_debugbench.py --mode all --category "logic error" --max_samples 20
 """
 
@@ -27,11 +27,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -114,17 +114,17 @@ def load_dataset(
     skipped_category = 0
 
     for item in ds:
-        # Filter to Python only
+        # 仅筛选 Python
         if item.get("language", "").lower() not in ("python", "python3"):
             skipped_lang += 1
             continue
 
-        # Filter by level if specified
+        # 如果指定则按级别筛选
         if level and item.get("level", "").lower() != level.lower():
             skipped_level += 1
             continue
 
-        # Filter by category if specified
+        # 如果指定则按类别筛选
         if category and item.get("category", "").lower() != category.lower():
             skipped_category += 1
             continue
@@ -132,7 +132,7 @@ def load_dataset(
         if len(samples) >= max_samples:
             break
 
-        # Normalize the examples field -- it may be a list of strings or a single string
+        # 规范化 examples 字段 — 它可能是字符串列表或单个字符串
         examples_raw = item.get("examples", [])
         if isinstance(examples_raw, str):
             examples_raw = [examples_raw] if examples_raw.strip() else []
@@ -157,7 +157,7 @@ def load_dataset(
           + f").")
 
     if samples:
-        # Print distribution summary
+        # 打印分布摘要
         levels = {}
         categories = {}
         subtypes = {}
@@ -178,7 +178,7 @@ def load_dataset(
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run DebugBench 2-agent benchmark. Returns results dict."""
+    """运行 DebugBench 2-agent 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -283,7 +283,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p, verbose=verbose,
         )
 
-    # Load model B if needed for cross-model modes
+    # 加载模型 B if needed for cross-model modes
     model_b = tokenizer_b = connector_b = identity_b = None
     if run_rosetta or run_text_cross_model:
         model_b, tokenizer_b, connector_b, identity_b = load_model(model_b_name, device)
@@ -344,7 +344,7 @@ def run_benchmark(config: dict) -> dict:
             import torch
             torch.cuda.empty_cache()
 
-    # Print summary
+    # 打印摘要
     from benchmarks.debugbench.evaluate import compute_accuracy
     from benchmarks.shared.evaluate_common import print_summary, compute_stats, compute_agreement
 
@@ -360,7 +360,7 @@ def run_benchmark(config: dict) -> dict:
     if text_cross_model_results is not None:
         modes.append(("Text Cross-Model", 16, text_cross_model_results))
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -382,26 +382,26 @@ def run_benchmark(config: dict) -> dict:
         agreement=agreement_data,
     )
 
-    # Print pass@1 breakdown
+    # 打印 pass@1 详细分类
     for label, _, res in modes:
         if res:
             acc = compute_accuracy(res)
             print(f"\n  {label}: pass@1 = {acc['pass_at_1']:.1%} "
                   f"({acc['passed']}/{acc['total']})")
 
-            # Show failed slugs
+            # 显示失败的 slug
             failed = [r["slug"] for r in res if not r.get("correct", False)]
             if failed and len(failed) <= 20:
                 print(f"    Failed: {', '.join(failed)}")
 
-            # Show eval method breakdown
+            # 显示评估方法分类
             eval_methods = {}
             for r in res:
                 m = r.get("eval_method", "unknown")
                 eval_methods[m] = eval_methods.get(m, 0) + 1
             print(f"    Eval methods: {eval_methods}")
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

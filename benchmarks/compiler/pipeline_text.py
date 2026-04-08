@@ -1,4 +1,4 @@
-"""Text-mode pipeline for Compiler benchmark: agents pass generated text as context."""
+"""Compiler 基准测试的 Text 模式管道: Agent 将生成的文本作为上下文传递。"""
 
 import time
 from typing import Any, Dict, List
@@ -24,7 +24,7 @@ def run_text_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Run the 3-agent text-mode pipeline on a single MATH-500 problem."""
+    """在单个 MATH-500 问题上运行 3-Agent text 模式管道。"""
     with gpu_memory_tracker(device) as mem:
         t0 = time.perf_counter()
         context = ""
@@ -36,7 +36,7 @@ def run_text_pipeline(
         for agent in AGENTS:
             agent_t0 = time.perf_counter()
 
-            # Count context tokens being re-processed
+            # 计算被重新处理的上下文 token
             if context:
                 context_encoded = tokenizer(context, add_special_tokens=False)
                 context_token_count = len(context_encoded["input_ids"])
@@ -115,7 +115,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode pipeline on MATH-500 samples."""
+    """在 MATH-500 样本上运行 text 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

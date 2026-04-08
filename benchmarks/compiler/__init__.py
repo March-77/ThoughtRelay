@@ -1,1 +1,1 @@
-"""Compiler (Plan-Execute) benchmark: 3-agent chain on MATH-500."""
+"""Compiler (Plan-Execute) 基准测试: MATH-500 上的 3-Agent 链。"""

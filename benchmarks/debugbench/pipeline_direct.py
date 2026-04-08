@@ -1,4 +1,4 @@
-"""Direct single-agent baseline: one agent fixes the buggy code without a chain."""
+"""直接单 Agent 基线: 一个 Agent 无链式调用地修复有缺陷的代码。"""
 
 import time
 from typing import Any, Dict, List
@@ -94,7 +94,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on a list of DebugBench samples."""
+    """在 DebugBench 样本列表上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

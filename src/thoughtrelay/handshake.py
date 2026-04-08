@@ -1,8 +1,8 @@
-"""THOUGHTRELAY handshake negotiation protocol.
+"""THOUGHTRELAY 握手协商协议。
 
-Agents exchange HelloMessage to determine communication mode:
-- Same model (hash match or family+structure match) → LATENT
-- Different model → JSON fallback
+Agent 交换 HelloMessage 以确定通信模式：
+- 相同模型（哈希匹配或系列+结构匹配）→ LATENT
+- 不同模型 → JSON 回退
 """
 
 import hashlib
@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class HelloMessage:
-    """Message exchanged during THOUGHTRELAY handshake."""
+    """THOUGHTRELAY 握手期间交换的消息。"""
 
     agent_id: str = ""
     thoughtrelay_version: str = "0.1.0"
@@ -51,31 +51,30 @@ class HelloMessage:
 
 
 def compute_model_hash(config: Dict[str, Any]) -> str:
-    """Compute a deterministic SHA-256 hash of a model config.
+    """计算模型配置的确定性 SHA-256 哈希。
 
-    Args:
-        config: Model configuration dict (from HuggingFace config.to_dict()).
+    参数:
+        config: 模型配置字典（来自 HuggingFace config.to_dict()）。
 
-    Returns:
-        Hex-encoded SHA-256 hash string.
+    返回:
+        十六进制编码的 SHA-256 哈希字符串。
     """
-    # Sort keys for deterministic serialization
+    # 排序键以实现确定性序列化
     canonical = json.dumps(config, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def compute_tokenizer_hash(tokenizer: Any) -> str:
-    """Compute a deterministic SHA-256 hash of a tokenizer's vocabulary.
+    """计算 tokenizer 词表的确定性 SHA-256 哈希。
 
-    Two tokenizers with the same vocabulary (same token→id mapping) produce
-    the same hash, enabling vocabulary-mediated cross-model projection.
+    具有相同词表（相同的 token→id 映射）的两个 tokenizer 会产生
+    相同的哈希值，从而支持基于词表的跨模型投影。
 
-    Args:
-        tokenizer: A tokenizer with get_vocab() method, or a dict-like
-                   object with items().
+    参数:
+        tokenizer: 具有 get_vocab() 方法的 tokenizer，或支持 items() 的类字典对象。
 
-    Returns:
-        Hex-encoded SHA-256 hash string.
+    返回:
+        十六进制编码的 SHA-256 哈希字符串。
     """
     if hasattr(tokenizer, "get_vocab"):
         vocab = tokenizer.get_vocab()
@@ -84,7 +83,7 @@ def compute_tokenizer_hash(tokenizer: Any) -> str:
     else:
         return ""
 
-    # Sort by token string for deterministic ordering
+    # 按 token 字符串排序以实现确定性顺序
     canonical = json.dumps(sorted(vocab.items()), separators=(",", ":"))
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
@@ -93,18 +92,18 @@ def extract_model_identity(
     model_or_config: Any,
     tokenizer: Any = None,
 ) -> ModelIdentity:
-    """Extract ModelIdentity from a HuggingFace model, config, or dict.
+    """从 HuggingFace 模型、配置或字典中提取 ModelIdentity。
 
-    Args:
-        model_or_config: One of:
-            - A HuggingFace PreTrainedModel
-            - A HuggingFace PretrainedConfig
-            - A dict with model config fields
-        tokenizer: Optional tokenizer to compute tokenizer_hash for
-                   vocabulary-mediated cross-model projection.
+    参数:
+        model_or_config: 以下之一：
+            - HuggingFace PreTrainedModel
+            - HuggingFace PretrainedConfig
+            - 包含模型配置字段的字典
+        tokenizer: 可选的 tokenizer，用于计算 tokenizer_hash
+                   以支持基于词表的跨模型投影。
 
-    Returns:
-        ModelIdentity with fields populated from the config.
+    返回:
+        从配置中填充字段的 ModelIdentity。
     """
     config_dict: Dict[str, Any]
 
@@ -121,21 +120,21 @@ def extract_model_identity(
             f"Cannot extract model identity from {type(model_or_config).__name__}"
         )
 
-    # Extract model family from model_type or architectures
+    # 从 model_type 或 architectures 中提取模型系列
     model_family = config_dict.get("model_type", "")
 
-    # Extract model_id from _name_or_path
+    # 从 _name_or_path 中提取 model_id
     model_id = config_dict.get("_name_or_path", "")
 
-    # Compute hash
+    # 计算哈希
     model_hash = compute_model_hash(config_dict)
 
-    # Compute tokenizer hash if tokenizer provided
+    # 如果提供了 tokenizer 则计算 tokenizer 哈希
     tok_hash = ""
     if tokenizer is not None:
         tok_hash = compute_tokenizer_hash(tokenizer)
 
-    # Standard keys with GPT-2 fallbacks (n_embd, n_layer, n_head)
+    # 标准键名，附带 GPT-2 回退键名（n_embd, n_layer, n_head）
     hidden_dim = config_dict.get("hidden_size", 0) or config_dict.get("n_embd", 0)
     num_layers = config_dict.get("num_hidden_layers", 0) or config_dict.get("n_layer", 0)
     num_heads = config_dict.get("num_attention_heads", 0) or config_dict.get("n_head", 0)
@@ -157,7 +156,7 @@ def extract_model_identity(
 
 
 class CompatibilityResolver:
-    """Resolves communication mode between two agents based on their identities."""
+    """根据两个 Agent 的身份信息解析通信模式。"""
 
     @staticmethod
     def resolve(
@@ -166,30 +165,30 @@ class CompatibilityResolver:
         source_tokenizer: Any = None,
         target_tokenizer: Any = None,
     ) -> SessionInfo:
-        """Determine communication mode based on model identities.
+        """根据模型身份确定通信模式。
 
-        Resolution rules (in order):
-            1. model_hash match → LATENT (identical models)
-            2. model_family + hidden_dim + num_layers match → LATENT (structural match)
-            3. shared tokenizer_hash → LATENT (vocab-mediated, thoughtrelay_map_id="vocab:...")
-            4. Rosetta Stone .thoughtrelay-map file exists → LATENT (pre-calibrated)
-            5. Vocabulary overlap via tokenizer objects → LATENT (~360ms one-time)
-            6. Otherwise → JSON
+        解析规则（按顺序）：
+            1. model_hash 匹配 → LATENT（相同模型）
+            2. model_family + hidden_dim + num_layers 匹配 → LATENT（结构匹配）
+            3. 共享 tokenizer_hash → LATENT（基于词表，thoughtrelay_map_id="vocab:..."）
+            4. 存在 Rosetta Stone .thoughtrelay-map 文件 → LATENT（已预校准）
+            5. 通过 tokenizer 对象发现词表重叠 → LATENT（约 360ms 一次性计算）
+            6. 其他情况 → JSON
 
-        Args:
-            local: Local agent's model identity.
-            remote: Remote agent's model identity.
-            source_tokenizer: Optional source tokenizer object (must have
-                get_vocab()). Enables rule 5 vocabulary overlap discovery.
-            target_tokenizer: Optional target tokenizer object (must have
-                get_vocab()). Enables rule 5 vocabulary overlap discovery.
+        参数:
+            local: 本地 Agent 的模型身份。
+            remote: 远程 Agent 的模型身份。
+            source_tokenizer: 可选的源 tokenizer 对象（必须有
+                get_vocab()）。启用规则 5 的词表重叠发现。
+            target_tokenizer: 可选的目标 tokenizer 对象（必须有
+                get_vocab()）。启用规则 5 的词表重叠发现。
 
-        Returns:
-            SessionInfo with session_id and resolved mode.
+        返回:
+            包含 session_id 和已解析模式的 SessionInfo。
         """
         session_id = uuid.uuid4().hex
 
-        mode = CommunicationMode.JSON  # default
+        mode = CommunicationMode.JSON  # 默认值
         thoughtrelay_map_id = ""
         resolution_path = "json_fallback"
 
@@ -212,7 +211,7 @@ class CompatibilityResolver:
                 local.model_family, local.hidden_dim, local.num_layers,
             )
 
-        # Check for shared tokenizer (vocab-mediated projection)
+        # 检查共享 tokenizer（基于词表的投影）
         if (
             mode == CommunicationMode.JSON
             and local.tokenizer_hash
@@ -224,7 +223,7 @@ class CompatibilityResolver:
             resolution_path = "shared_tokenizer"
             logger.debug("Handshake: shared_tokenizer (hash=%s)", local.tokenizer_hash[:16])
 
-        # Check for Rosetta Stone map file before falling back to JSON
+        # 在回退到 JSON 之前检查 Rosetta Stone 映射文件
         if mode == CommunicationMode.JSON and local.model_hash and remote.model_hash:
             from .rosetta.registry import find_map, map_id
             if find_map(local.model_hash, remote.model_hash):
@@ -233,7 +232,7 @@ class CompatibilityResolver:
                 resolution_path = "thoughtrelay_map_file"
                 logger.debug("Handshake: thoughtrelay_map_file (id=%s)", thoughtrelay_map_id)
 
-        # Rule 5: Vocabulary overlap (lightweight count, no torch needed)
+        # 规则 5：词表重叠（轻量计数，不需要 torch）
         if (
             mode == CommunicationMode.JSON
             and source_tokenizer is not None

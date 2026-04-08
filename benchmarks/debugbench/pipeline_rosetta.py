@@ -1,4 +1,4 @@
-"""Rosetta-mode pipeline: 2-agent chain with cross-model projection.
+"""Rosetta 模式管道: 带跨模型投影的 2-Agent 链。
 
 Detector runs on model A (latent steps -> extract hidden state -> project).
 Fixer runs on model B (inject projected embedding -> generate fixed code).
@@ -248,7 +248,7 @@ def run_rosetta_benchmark(
     projection_temperature: float = 1.0,
     num_transfer_states: int = 1,
 ) -> List[Dict]:
-    """Run rosetta-mode pipeline on a list of DebugBench samples."""
+    """在 DebugBench 样本列表上运行 rosetta 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

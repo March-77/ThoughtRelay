@@ -1,1 +1,1 @@
-"""2-Agent HumanEval benchmark: Coder -> Reviewer handoff."""
+"""2-Agent HumanEval 基准测试: Coder -> Reviewer 交接。"""

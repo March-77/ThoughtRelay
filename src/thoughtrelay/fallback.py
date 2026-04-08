@@ -1,7 +1,6 @@
-"""THOUGHTRELAY JSON fallback for cross-model communication.
+"""THOUGHTRELAY 跨模型通信的 JSON 回退。
 
-When models are incompatible for latent communication, agents fall back
-to structured JSON messages.
+当模型不兼容潜在通信时，代理回退到结构化 JSON 消息。
 """
 
 import json
@@ -13,7 +12,7 @@ from .types import THOUGHTRELAY_VERSION_STRING
 
 @dataclass
 class JSONMessage:
-    """A JSON fallback message for cross-model communication."""
+    """用于跨模型通信的 JSON 回退消息。"""
 
     thoughtrelay_version: str = THOUGHTRELAY_VERSION_STRING
     session_id: str = ""
@@ -51,5 +50,4 @@ class JSONMessage:
     @classmethod
     def from_json(cls, data: str) -> "JSONMessage":
         return cls.from_dict(json.loads(data))
-
 

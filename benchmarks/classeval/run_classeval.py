@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ClassEval benchmark: incremental class-level code generation.
+"""ClassEval 基准测试: 增量类级别代码生成。
 
 Tests class generation with method dependencies. Methods are generated
 in dependency order, with context carried forward via text or KV-cache.
@@ -8,13 +8,13 @@ Evaluation: execute generated class against unit tests (class-level pass@1
 and per-method pass rate).
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/classeval/run_classeval.py --mode all --max_samples 10 --verbose
 
-    # Direct single-agent baseline only
+    # 仅直接单 Agent 基线
     python benchmarks/classeval/run_classeval.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/classeval/run_classeval.py --mode both --verbose
 """
 
@@ -24,11 +24,11 @@ import sys
 from collections import defaultdict, deque
 from typing import Dict, List
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -102,13 +102,13 @@ def topological_sort_methods(methods_info: List[Dict]) -> List[Dict]:
     Returns:
         Methods sorted in dependency order.
     """
-    # Build adjacency list and in-degree map
+    # 构建邻接表和入度映射
     method_names = {m["method_name"] for m in methods_info}
     method_by_name = {m["method_name"]: m for m in methods_info}
 
-    # in_degree[m] = number of method dependencies m has (that are in this class)
+    # in_degree[m] = 方法 m 拥有的依赖数量（在此类中）
     in_degree = defaultdict(int)
-    # dependents[m] = list of methods that depend on m
+    # dependents[m] = 依赖于 m 的方法列表
     dependents = defaultdict(list)
 
     for m in methods_info:
@@ -172,7 +172,7 @@ def load_dataset(max_samples: int) -> List[Dict]:
         # Parse methods_info
         methods_info = item.get("methods_info", [])
 
-        # Topological sort
+        # 拓扑排序
         methods_order = topological_sort_methods(methods_info)
 
         # Build class description from available fields
@@ -211,7 +211,7 @@ def load_dataset(max_samples: int) -> List[Dict]:
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run ClassEval benchmark. Returns results dict."""
+    """运行 ClassEval 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -296,7 +296,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p, verbose=verbose,
         )
 
-    # Print summary
+    # 打印摘要
     from benchmarks.classeval.evaluate import compute_accuracy, compute_method_accuracy
     from benchmarks.shared.evaluate_common import (
         compute_agreement,
@@ -312,7 +312,7 @@ def run_benchmark(config: dict) -> dict:
     if text_results is not None:
         modes.append(("Text", 13, text_results))
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -347,7 +347,7 @@ def run_benchmark(config: dict) -> dict:
             if failed and len(failed) <= 20:
                 print(f"    Failed classes: {', '.join(failed)}")
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

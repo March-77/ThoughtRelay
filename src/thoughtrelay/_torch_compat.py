@@ -1,20 +1,20 @@
-"""Shared torch compatibility utilities.
+"""共享的 torch 兼容性工具。
 
-Centralizes the lazy torch import pattern used by modules that depend on
-torch at runtime but keep it optional at import time.
+集中管理运行时依赖 torch 的模块所使用的懒加载 import 模式，
+使 torch 在导入时保持可选。
 """
 
 from .errors import RealignmentError
 
 
 def require_torch():
-    """Import and return the torch module, or raise a clear error.
+    """导入并返回 torch 模块，或在未安装时抛出清晰的错误。
 
-    Returns:
-        The torch module.
+    返回:
+        torch 模块。
 
-    Raises:
-        RealignmentError: If torch is not installed.
+    异常:
+        RealignmentError: 如果 torch 未安装。
     """
     try:
         import torch

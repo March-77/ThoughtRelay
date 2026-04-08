@@ -1,4 +1,4 @@
-"""Modal test: 2-agent KV transfer via vLLM.
+"""Modal 测试: 2-agent KV transfer via vLLM.
 
 Agent A: processes prompt with latent thinking steps, KV saved to store.
 Agent B: loads Agent A's KV from store, generates answer.
@@ -40,7 +40,7 @@ def run_2agent_test():
 
     tokenizer = AutoTokenizer.from_pretrained(MODEL)
 
-    # Shared store directory for KV transfer
+    # 用于 KV 传输的共享存储目录
     with tempfile.TemporaryDirectory() as store_dir:
         ktc = KVTransferConfig(
             kv_connector="THOUGHTRELAYKVConnectorV1Dynamic",
@@ -64,7 +64,7 @@ def run_2agent_test():
         )
 
         # ============================================================
-        # Agent A: "Think" about the problem (generate minimal output)
+        # Agent A："思考"问题（生成最小输出）
         # ============================================================
         print("\n" + "=" * 60)
         print("AGENT A: Thinking about the problem")
@@ -76,7 +76,7 @@ def run_2agent_test():
             tokenize=True, add_generation_prompt=True,
         )
 
-        # Agent A generates minimal output (the thinking happens in latent steps)
+        # Agent A 生成最小输出（思考在 latent 步骤中进行）
         params_a = vllm.SamplingParams(max_tokens=1, temperature=0.0)
         outputs_a = engine.generate(
             [vllm.TokensPrompt(prompt_token_ids=list(ids_a))], params_a,
@@ -86,7 +86,7 @@ def run_2agent_test():
         print(f"Agent A prompt: {prompt_a}")
         print(f"Agent A output: {repr(text_a)} (minimal — thinking was latent)")
 
-        # Check if KV was saved to store
+        # 检查 KV 是否已保存到存储
         store_files = list(Path(store_dir).rglob("*.pt"))
         meta_files = list(Path(store_dir).rglob("meta.txt"))
         print(f"Store: {len(store_files)} layer files, {len(meta_files)} meta files")

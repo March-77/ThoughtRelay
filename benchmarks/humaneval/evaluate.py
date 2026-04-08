@@ -1,4 +1,4 @@
-"""HumanEval code evaluation: extract code, execute tests, compute pass@1."""
+"""HumanEval 代码评估: 提取代码、执行测试、计算 pass@1。"""
 
 import re
 import subprocess
@@ -17,7 +17,7 @@ def extract_code(text: str, prompt: str, entry_point: str) -> str:
 
     Returns the complete function (signature + body) ready for execution.
     """
-    # Strip markdown fences if present
+    # 如果存在 markdown 围栏则去除
     fenced = re.findall(r"```(?:python)?\s*\n?(.*?)```", text, re.DOTALL)
     if fenced:
         code = fenced[-1].strip()
@@ -103,7 +103,7 @@ def check_correct(
 
 
 def compute_accuracy(results: List[Dict]) -> Dict:
-    """Compute pass@1 accuracy."""
+    """计算 pass@1 准确率。"""
     total = len(results)
     if total == 0:
         return {"pass_at_1": 0.0, "passed": 0, "total": 0}

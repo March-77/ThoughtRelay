@@ -1,4 +1,4 @@
-"""Direct single-agent baseline: one agent generates the entire class in one shot."""
+"""直接单 Agent 基线: 一个 Agent 一次性生成整个类。"""
 
 import time
 from typing import Any, Dict, List
@@ -21,7 +21,7 @@ def run_direct_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Generate an entire class in one shot (no incremental chain)."""
+    """一次性生成整个类（无增量链）。"""
     task_id = sample["task_id"]
     class_name = sample["class_name"]
     skeleton = sample["skeleton"]
@@ -51,14 +51,14 @@ def run_direct_pipeline(
     total_tokens = prompt_tokens + output_tokens
     tokens_per_sec = total_tokens / wall_time if wall_time > 0 else 0
 
-    # Extract class code from generation
+    # 从生成结果中提取类代码
     class_code = extract_class_code(text, class_name)
 
     # Prepend imports if not already present
     if import_statement.strip() and import_statement.strip() not in class_code:
         class_code = import_statement.strip() + "\n\n" + class_code
 
-    # Build test harness and evaluate
+    # 构建测试框架并评估
     test_harness = build_test_code(test_code, class_name)
     eval_result = check_correct(class_code, test_harness, import_statement)
     correct = eval_result["passed"]
@@ -98,7 +98,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on a list of ClassEval samples."""
+    """在 ClassEval 样本列表上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

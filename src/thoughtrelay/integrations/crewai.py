@@ -1,9 +1,9 @@
-"""CrewAI integration for THOUGHTRELAY latent communication.
+"""THOUGHTRELAY 隐式通信的 CrewAI 集成。
 
-Provides ``THOUGHTRELAYLLM``, a CrewAI ``BaseLLM`` that uses THOUGHTRELAY's latent
-thinking under the hood.
+提供 ``THOUGHTRELAYLLM``，一个 CrewAI ``BaseLLM``，
+在底层使用 THOUGHTRELAY 的隐式思考。
 
-Usage::
+用法::
 
     from thoughtrelay.integrations.crewai import THOUGHTRELAYLLM
     from crewai import Agent, Task, Crew
@@ -24,7 +24,7 @@ Usage::
                     store=store, store_key="task-1"),
     )
 
-Requires: ``pip install crewai``
+需要: ``pip install crewai``
 """
 
 import logging
@@ -43,15 +43,15 @@ except ImportError:
 if HAS_CREWAI:
 
     class THOUGHTRELAYLLM(BaseLLM):
-        """CrewAI LLM that uses THOUGHTRELAY latent thinking.
+        """使用 THOUGHTRELAY 隐式思考的 CrewAI LLM。
 
-        Operates in two roles:
+        以两种角色运行：
 
-        - **think** (``role="think"``): Runs latent thinking steps and
-          stores the context. Returns a short acknowledgment.
+        - **think**（``role="think"``）：运行隐式思考步骤并
+          存储上下文。返回简短的确认。
 
-        - **generate** (``role="generate"``, default): Generates text,
-          optionally using stored latent context from a prior think step.
+        - **generate**（``role="generate"``，默认）：生成文本，
+          可选地使用先前 think 步骤存储的隐式上下文。
         """
 
         def __init__(
@@ -100,11 +100,11 @@ if HAS_CREWAI:
         ) -> str:
             import thoughtrelay
 
-            # Extract prompt from messages
+            # 从消息中提取 prompt
             if isinstance(messages, str):
                 prompt = messages
             elif isinstance(messages, list) and messages:
-                # CrewAI messages are dicts or LLMMessage objects
+                # CrewAI 消息是字典或 LLMMessage 对象
                 last = messages[-1]
                 if isinstance(last, dict):
                     prompt = last.get("content", str(last))
@@ -160,7 +160,7 @@ if HAS_CREWAI:
 else:
 
     class THOUGHTRELAYLLM:  # type: ignore[no-redef]
-        """Stub when crewai is not installed."""
+        """未安装 crewai 时的桩。"""
 
         def __init__(self, **kwargs: Any):
             raise ImportError(

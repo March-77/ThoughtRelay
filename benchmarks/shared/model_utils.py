@@ -1,4 +1,4 @@
-"""Model loading, device selection, and seed utilities for benchmarks."""
+"""基准测试的模型加载、设备选择和随机种子工具。"""
 
 import os
 import random
@@ -10,7 +10,7 @@ import torch
 
 
 def set_seed(seed: int) -> None:
-    """Set random seed for reproducibility."""
+    """设置随机种子以确保可复现性。"""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -20,7 +20,7 @@ def set_seed(seed: int) -> None:
 
 
 def auto_device(device: Optional[str]) -> str:
-    """Auto-detect best available device."""
+    """自动检测最佳可用设备。"""
     if device is not None:
         return device
     if torch.cuda.is_available():
@@ -31,7 +31,7 @@ def auto_device(device: Optional[str]) -> str:
 
 
 def load_model(model_name: str, device: str):
-    """Load model and tokenizer, return (model, tokenizer, connector, identity)."""
+    """加载模型和 tokenizer，返回 (model, tokenizer, connector, identity)。"""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     from thoughtrelay.connectors.huggingface import HuggingFaceConnector

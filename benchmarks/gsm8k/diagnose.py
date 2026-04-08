@@ -16,7 +16,7 @@ import os
 import sys
 import time
 
-# Fix Windows console encoding for model output containing Unicode
+# 修复 Windows 控制台编码以支持包含 Unicode 的模型输出
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
@@ -107,7 +107,7 @@ def load_model(model_name, device):
 
 def generate(model, tokenizer, messages, device, max_new_tokens=512,
              temperature=0.0, do_sample=False):
-    """Generate text from chat messages. Greedy by default for reproducibility."""
+    """从聊天消息生成文本。默认使用贪心解码以确保可复现性。"""
     import torch
 
     prompt = tokenizer.apply_chat_template(
@@ -439,7 +439,7 @@ def main():
     # Test 1: No model needed
     extraction_ok = test_answer_extraction()
 
-    # Load model for remaining tests
+    # 加载模型 for remaining tests
     model, tokenizer = load_model(args.model_name, device)
 
     # Test 2: Direct solve (baseline capability)

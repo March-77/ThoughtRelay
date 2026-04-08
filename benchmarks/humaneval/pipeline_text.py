@@ -1,4 +1,4 @@
-"""Text-mode pipeline: 2-agent chain where Coder passes text to Reviewer."""
+"""Text 模式管道: Coder 向 Reviewer 传递文本的 2-Agent 链。"""
 
 import time
 from typing import Any, Dict, List

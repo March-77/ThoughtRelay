@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Compiler (Plan-Execute) benchmark: 3-agent chain on MATH-500.
+"""Compiler (Plan-Execute) 基准测试: MATH-500 上的 3-Agent 链。
 
 Topology: Planner --> Executor --> Verifier --> Answer
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/compiler/run_compiler.py --mode all --max_samples 10 --verbose
 
     # Direct baseline only
     python benchmarks/compiler/run_compiler.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/compiler/run_compiler.py --mode both --verbose
 
-    # Filter by difficulty level
+    # 按难度级别筛选
     python benchmarks/compiler/run_compiler.py --mode all --max_level 3 --verbose
 """
 
@@ -21,11 +21,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -60,7 +60,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_dataset(max_samples: int, max_level: int = 5) -> list:
-    """Load MATH-500 test split from HuggingFace datasets."""
+    """从 HuggingFace datasets 加载 MATH-500 测试集。"""
     from datasets import load_dataset as hf_load_dataset
 
     print(f"Loading MATH-500 test split (max {max_samples} samples, level <= {max_level})...")
@@ -85,7 +85,7 @@ def load_dataset(max_samples: int, max_level: int = 5) -> list:
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run Compiler (MATH-500) benchmark. Returns results dict."""
+    """运行 Compiler (MATH-500) 基准测试。返回结果字典。"""
     from benchmarks.shared.model_utils import auto_device, load_model, set_seed
 
     seed = config.get("seed", 42)
@@ -170,7 +170,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p, verbose=verbose,
         )
 
-    # Print summary
+    # 打印摘要
     from benchmarks.compiler.evaluate import compute_accuracy, print_level_summary
     from benchmarks.shared.evaluate_common import print_summary
 
@@ -189,13 +189,13 @@ def run_benchmark(config: dict) -> dict:
         direct_results=direct_results,
     )
 
-    # Print per-level and per-subject breakdowns
+    # 打印按级别和科目的详细分类
     for label, _, res in modes:
         if res:
             print(f"\n--- {label} Mode ---")
             print_level_summary(res)
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

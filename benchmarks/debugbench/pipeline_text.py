@@ -1,4 +1,4 @@
-"""Text-mode pipeline: 2-agent chain where Detector passes text analysis to Fixer."""
+"""Text 模式管道: Detector 向 Fixer 传递文本分析的 2-Agent 链。"""
 
 import time
 from typing import Any, Dict, List
@@ -152,7 +152,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode pipeline on a list of DebugBench samples."""
+    """在 DebugBench 样本列表上运行 text 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

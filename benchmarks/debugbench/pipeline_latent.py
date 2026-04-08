@@ -1,4 +1,4 @@
-"""Latent-mode pipeline: 2-agent chain with KV-cache transfer via THOUGHTRELAY codec.
+"""Latent 模式管道: 通过 THOUGHTRELAY 编解码器传输 KV-cache 的 2-Agent 链。
 
 Detector generates latent reasoning -> THOUGHTRELAY roundtrip -> Fixer generates fixed code.
 """
@@ -35,7 +35,7 @@ def run_latent_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Run the 2-agent latent-mode pipeline on a single DebugBench problem."""
+    """在单个 DebugBench 问题上运行 2-Agent latent 模式管道。"""
     with gpu_memory_tracker(device) as mem:
         t0 = time.perf_counter()
         session_id = str(uuid.uuid4())
@@ -177,7 +177,7 @@ def run_latent_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run latent-mode pipeline on a list of DebugBench samples."""
+    """在 DebugBench 样本列表上运行 latent 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

@@ -1,4 +1,4 @@
-"""Text-mode baseline pipeline: agents pass generated text as context."""
+"""Text 模式基线管道: Agent 将生成的文本作为上下文传递。"""
 
 import time
 from typing import Any, Dict, List, Optional
@@ -44,7 +44,7 @@ def run_text_pipeline(
     for agent in AGENTS:
         agent_t0 = time.perf_counter()
 
-        # Count context tokens being re-processed (the "communication tax")
+        # 统计被重新处理的上下文 token（ "communication tax")
         if context:
             context_encoded = tokenizer(context, add_special_tokens=False)
             context_token_count = len(context_encoded["input_ids"])
@@ -53,7 +53,7 @@ def run_text_pipeline(
         total_context_tokens += context_token_count
 
         if agent.role == "judger":
-            # Judger generates the final answer
+            # Judger 生成最终答案
             messages = build_text_prompt(agent.role, question, context)
             prompt_text = render_prompt(tokenizer, messages)
             input_ids, attention_mask = tokenize_prompt(tokenizer, prompt_text, device)
@@ -85,7 +85,7 @@ def run_text_pipeline(
             if verbose:
                 print(f"  [{agent.name}] output ({len(text)} chars): {text[:200]}...")
         else:
-            # Non-judger agents generate text that becomes context
+            # 非 Judger Agent 生成成为上下文的文本
             messages = build_text_prompt(agent.role, question, context)
             prompt_text = render_prompt(tokenizer, messages)
             input_ids, attention_mask = tokenize_prompt(tokenizer, prompt_text, device)
@@ -161,7 +161,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode pipeline on a list of GSM8K samples."""
+    """在 GSM8K 样本列表上运行 text 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

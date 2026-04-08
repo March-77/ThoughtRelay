@@ -1,4 +1,4 @@
-"""Modal sanity: HuggingFace same-model think → generate + cross-model.
+"""Modal 健全性测试: HuggingFace same-model think → generate + cross-model.
 
 Tests the full HF pipeline after numpy conversion:
 - Same-model latent: think() → generate(context=)
@@ -37,7 +37,7 @@ def run_test():
     results = {}
 
     # ==============================================================
-    # Test 1: Same-model latent (Qwen 1.5B — small, fast)
+    # 测试 1：同模型 latent（Qwen 1.5B — 小而快）
     # ==============================================================
     print("=" * 60)
     print("TEST 1: Same-model latent (Qwen2.5-1.5B)")
@@ -76,7 +76,7 @@ def run_test():
     }
 
     # ==============================================================
-    # Test 2: Cross-model rosetta (Qwen 1.5B → Llama 1B — small)
+    # 测试 2：跨模型 rosetta（Qwen 1.5B → Llama 1B — 小型）
     # ==============================================================
     print(f"\n{'='*60}")
     print("TEST 2: Cross-model rosetta (Qwen 1.5B → Llama 3.2-1B)")

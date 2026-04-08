@@ -1,4 +1,4 @@
-"""Text generation, prompt rendering, and tokenization utilities for benchmarks."""
+"""基准测试的文本生成、prompt 渲染和分词工具。"""
 
 import inspect
 from typing import Any, Dict, List, Optional, Tuple
@@ -7,13 +7,13 @@ import torch
 
 
 def render_prompt(tokenizer: Any, messages: List[Dict[str, str]]) -> str:
-    """Render chat messages to a string using the tokenizer's chat template."""
+    """使用 tokenizer's chat template 将聊天消息渲染为字符串。"""
     tpl = getattr(tokenizer, "chat_template", None)
     if tpl:
         return tokenizer.apply_chat_template(
             messages, tokenize=False, add_generation_prompt=True
         )
-    # Fallback for models without a chat template
+    # 没有 chat template 的模型的回退方案
     segments = []
     for msg in messages:
         role = msg.get("role", "user")
@@ -26,7 +26,7 @@ def render_prompt(tokenizer: Any, messages: List[Dict[str, str]]) -> str:
 def tokenize_prompt(
     tokenizer: Any, prompt_text: str, device: str
 ) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Tokenize a rendered prompt string, returning (input_ids, attention_mask)."""
+    """将渲染后的 prompt 字符串分词，返回 (input_ids, attention_mask)。"""
     encoded = tokenizer(
         prompt_text,
         return_tensors="pt",
@@ -49,15 +49,15 @@ def generate_text(
     temperature: float = 0.7,
     top_p: float = 0.95,
 ) -> Tuple[str, Optional[Any]]:
-    """Generate text from input_ids, optionally with a pre-filled KV-cache.
+    """从 input_ids 生成文本，可选择使用预填充的 KV-cache。
 
-    Returns (generated_text, past_key_values).
+    返回 (generated_text, past_key_values)。
     """
     prompt_len = attention_mask.sum(dim=1).tolist()[0]
 
     cache_position = None
     if past_key_values is not None:
-        # Get past sequence length
+        # 获取过去的序列长度
         try:
             from transformers.cache_utils import Cache
             if isinstance(past_key_values, Cache):
@@ -73,7 +73,7 @@ def generate_text(
             dtype=torch.long,
             device=device,
         )
-        # Extend attention mask to cover past tokens
+        # 扩展 attention mask 以覆盖过去的 token
         if past_len > 0:
             past_mask = torch.ones(
                 (attention_mask.shape[0], past_len),

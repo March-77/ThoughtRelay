@@ -1,4 +1,4 @@
-"""GSM8K benchmark: single-engine vLLM latent thinking vs baseline.
+"""GSM8K 基准测试: 单引擎 vLLM latent thinking 与基线对比。
 
 Single engine runs both latent (with extend-pattern padding) and
 baseline (no latent). Tests that latent thinking improves accuracy
@@ -43,7 +43,7 @@ def run_benchmark(n_problems: int = 200):
     print(f"GSM8K Benchmark: {MODEL}, n={n_problems}")
     print(f"{'=' * 60}")
 
-    # Load dataset and tokenizer
+    # 加载数据集 and tokenizer
     ds = load_dataset("openai/gsm8k", "main", split="test")
     tokenizer = AutoTokenizer.from_pretrained(MODEL)
 

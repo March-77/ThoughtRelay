@@ -1,7 +1,7 @@
-"""Rosetta Stone map file storage and registry.
+"""Rosetta Stone 映射文件存储和注册表。
 
-Manages .thoughtrelay-map files on disk — save, load, and find projection maps
-for model pairs identified by their config hashes.
+管理磁盘上的 .thoughtrelay-map 文件 — 保存、加载和查找
+通过配置哈希标识的模型对的 projection 映射。
 """
 
 import os
@@ -16,19 +16,19 @@ _MAP_DIR = Path(os.environ.get("THOUGHTRELAY_CACHE_DIR", str(Path.home() / ".tho
 
 
 def _map_filename(source_hash: str, target_hash: str) -> str:
-    """Deterministic filename for a model pair."""
+    """为模型对生成确定性文件名。"""
     return f"{source_hash[:16]}_{target_hash[:16]}.pt"
 
 
 def save_map(thoughtrelay_map: THOUGHTRELAYMap, map_dir: Optional[Path] = None) -> Path:
-    """Save an THOUGHTRELAYMap to disk.
+    """将 THOUGHTRELAYMap 保存到磁盘。
 
-    Args:
-        thoughtrelay_map: The calibrated projection map.
-        map_dir: Override directory. Defaults to ~/.thoughtrelay/maps/.
+    参数:
+        thoughtrelay_map: 已校准的 projection 映射。
+        map_dir: 覆盖目录。默认为 ~/.thoughtrelay/maps/。
 
-    Returns:
-        Path to the saved file.
+    返回:
+        保存文件的路径。
     """
     torch = _require_torch()
 
@@ -39,12 +39,12 @@ def save_map(thoughtrelay_map: THOUGHTRELAYMap, map_dir: Optional[Path] = None) 
     path = save_dir / filename
 
     def _to_torch(x):
-        """Convert to CPU torch tensor for torch.save compatibility."""
+        """转换为 CPU torch 张量以兼容 torch.save。"""
         if x is None:
             return None
         if hasattr(x, "cpu"):
             return x.cpu()
-        # numpy array → torch tensor (torch.load rejects raw numpy)
+        # numpy 数组 → torch 张量（torch.load 拒绝原始 numpy）
         import numpy as np
         if isinstance(x, np.ndarray):
             return torch.from_numpy(x)
@@ -60,7 +60,7 @@ def save_map(thoughtrelay_map: THOUGHTRELAYMap, map_dir: Optional[Path] = None) 
         "w_map": _to_torch(thoughtrelay_map.w_map),
         "bias": _to_torch(thoughtrelay_map.bias),
         "target_norm": _to_torch(thoughtrelay_map.target_norm),
-        "method": thoughtrelay_map.method.value,  # serialize enum as string
+        "method": thoughtrelay_map.method.value,  # 将枚举序列化为字符串
         "anchor_count": thoughtrelay_map.anchor_count,
         "validation_score": thoughtrelay_map.validation_score,
         "src_indices": _to_torch(thoughtrelay_map.src_indices),
@@ -78,16 +78,16 @@ def load_map(
     device: str = "cpu",
     map_dir: Optional[Path] = None,
 ) -> Optional[THOUGHTRELAYMap]:
-    """Load an THOUGHTRELAYMap from disk.
+    """从磁盘加载 THOUGHTRELAYMap。
 
-    Args:
-        source_hash: Source model config hash.
-        target_hash: Target model config hash.
-        device: Device to load tensors onto.
-        map_dir: Override directory. Defaults to ~/.thoughtrelay/maps/.
+    参数:
+        source_hash: 源模型配置哈希。
+        target_hash: 目标模型配置哈希。
+        device: 将张量加载到的设备。
+        map_dir: 覆盖目录。默认为 ~/.thoughtrelay/maps/。
 
-    Returns:
-        THOUGHTRELAYMap or None if not found.
+    返回:
+        THOUGHTRELAYMap，若未找到则返回 None。
     """
     torch = _require_torch()
 
@@ -121,15 +121,15 @@ def find_map(
     target_hash: str,
     map_dir: Optional[Path] = None,
 ) -> Optional[Path]:
-    """Check if a map file exists for this model pair.
+    """检查该模型对的映射文件是否存在。
 
-    Args:
-        source_hash: Source model config hash.
-        target_hash: Target model config hash.
-        map_dir: Override directory. Defaults to ~/.thoughtrelay/maps/.
+    参数:
+        source_hash: 源模型配置哈希。
+        target_hash: 目标模型配置哈希。
+        map_dir: 覆盖目录。默认为 ~/.thoughtrelay/maps/。
 
-    Returns:
-        Path to the map file, or None if not found.
+    返回:
+        映射文件路径，若未找到则返回 None。
     """
     search_dir = map_dir or _MAP_DIR
     filename = _map_filename(source_hash, target_hash)
@@ -138,8 +138,9 @@ def find_map(
 
 
 def map_id(source_hash: str, target_hash: str) -> str:
-    """Compute the map ID string for a model pair.
+    """计算模型对的映射 ID 字符串。
 
-    This is the value stored in SessionInfo.thoughtrelay_map_id and THOUGHTRELAYMetadata.thoughtrelay_map_id.
+    这是存储在 SessionInfo.thoughtrelay_map_id 和
+    THOUGHTRELAYMetadata.thoughtrelay_map_id 中的值。
     """
     return f"{source_hash[:16]}_{target_hash[:16]}"

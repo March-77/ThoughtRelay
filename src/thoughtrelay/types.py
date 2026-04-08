@@ -1,4 +1,4 @@
-"""THOUGHTRELAY data types and dataclasses."""
+"""THOUGHTRELAY 数据类型与 dataclass 定义。"""
 
 import enum
 from dataclasses import dataclass, field
@@ -7,37 +7,37 @@ from typing import Any, Dict, Optional, Tuple
 import numpy as np
 
 
-# --- Constants ---
+# --- 常量 ---
 #
-# Version semantics:
-#   PROTOCOL_VERSION (header byte 2) — identifies the fixed header format.
-#     Changes only if the 12-byte header layout changes (nuclear option).
-#     Decoders MUST reject messages with unknown version bytes.
-#   THOUGHTRELAY_VERSION_HEADER — transport binding version (HTTP THOUGHTRELAY-Version header).
-#   THOUGHTRELAY_VERSION_STRING — SDK/protocol feature version (handshake thoughtrelay_version).
-#     Used for capability advertisement, not wire format gating.
+# 版本语义：
+#   PROTOCOL_VERSION（头部第 2 字节）—— 标识固定头格式。
+#     仅在 12 字节头部布局变更时才改变（极端手段）。
+#     解码器必须拒绝未知版本字节的消息。
+#   THOUGHTRELAY_VERSION_HEADER —— 传输绑定版本（HTTP THOUGHTRELAY-Version 头）。
+#   THOUGHTRELAY_VERSION_STRING —— SDK/协议功能版本（握手时使用 thoughtrelay_version）。
+#     用于能力通告，而非线路格式门控。
 
 MAGIC = b"\x41\x56"  # "AV"
 PROTOCOL_VERSION = 0x01
-HEADER_SIZE = 12  # 2 magic + 1 version + 1 flags + 4 payload_len + 4 metadata_len
+HEADER_SIZE = 12  # 2 魔数 + 1 版本 + 1 标志 + 4 载荷长度 + 4 元数据长度
 
 CONTENT_TYPE = "application/thoughtrelay+binary"
 THOUGHTRELAY_VERSION_HEADER = "0.1"
 THOUGHTRELAY_VERSION_STRING = "0.1.0"
 
-# Flag bit constants — fast-path routing hints.
-# If FLAG_KV_CACHE is set, metadata.payload_type MUST be KV_CACHE.
-# Decoders SHOULD validate consistency; metadata is authoritative on conflict.
+# 标志位常量 —— 快速路由提示。
+# 如果设置了 FLAG_KV_CACHE，则 metadata.payload_type 必须为 KV_CACHE。
+# 解码器应验证一致性；冲突时以元数据为准。
 FLAG_COMPRESSED = 0x01
 FLAG_HAS_MAP = 0x02
 FLAG_KV_CACHE = 0x04
 
 
-# --- Enums ---
+# --- 枚举 ---
 
 
 class CompressionLevel(enum.Enum):
-    """Zstd compression levels from the THOUGHTRELAY spec."""
+    """THOUGHTRELAY 规范中的 Zstd 压缩级别。"""
 
     NONE = 0
     FAST = 1
@@ -46,7 +46,7 @@ class CompressionLevel(enum.Enum):
 
 
 class PayloadType(enum.IntEnum):
-    """Type of tensor payload in an THOUGHTRELAY message."""
+    """THOUGHTRELAY 消息中的张量载荷类型。"""
 
     HIDDEN_STATE = 0
     KV_CACHE = 1
@@ -54,37 +54,36 @@ class PayloadType(enum.IntEnum):
 
 
 class CommunicationMode(enum.IntEnum):
-    """Communication mode negotiated during handshake."""
+    """握手期间协商的通信模式。"""
 
     LATENT = 0
-    JSON = 1  # Proto uses JSON_MODE (reserved word workaround); wire value is the same
+    JSON = 1  # Proto 使用 JSON_MODE（保留字规避）；线路值相同
 
     def __str__(self) -> str:
         return self.name
 
 
 class ProjectionMethod(enum.Enum):
-    """Rosetta Stone cross-model projection methods."""
+    """Rosetta Stone 跨模型投影方法。"""
 
     VOCAB_MEDIATED = "vocab_mediated"
     VOCAB_OVERLAP = "vocab_overlap"
 
 
 class DataType(enum.IntEnum):
-    """Supported tensor data types.
+    """支持的张量数据类型。
 
-    Values 4-5 are reserved for future quantized types. Decoders
-    encountering an unknown value MUST reject the message.
+    值 4-5 为未来量化类型保留。解码器遇到未知值时必须拒绝该消息。
     """
 
     FLOAT32 = 0
     FLOAT16 = 1
     BFLOAT16 = 2
     INT8 = 3
-    # Reserved: FLOAT8 = 4, INT4 = 5
+    # 保留：FLOAT8 = 4, INT4 = 5
 
 
-# Mapping between DataType enum and string representations
+# DataType 枚举与字符串表示之间的映射
 _DTYPE_TO_STR = {
     DataType.FLOAT32: "float32",
     DataType.FLOAT16: "float16",
@@ -95,12 +94,12 @@ _DTYPE_TO_STR = {
 _STR_TO_DTYPE = {v: k for k, v in _DTYPE_TO_STR.items()}
 
 
-# --- Dataclasses ---
+# --- 数据类 ---
 
 
 @dataclass
 class THOUGHTRELAYHeader:
-    """Fixed-size header at the start of every THOUGHTRELAY message."""
+    """每条 THOUGHTRELAY 消息开头的固定大小头部。"""
 
     magic: bytes = MAGIC
     version: int = PROTOCOL_VERSION
@@ -131,7 +130,7 @@ class THOUGHTRELAYHeader:
 
 @dataclass
 class ModelIdentity:
-    """Model identity exchanged during handshake."""
+    """握手期间交换的模型身份信息。"""
 
     model_family: str = ""
     model_id: str = ""
@@ -172,19 +171,19 @@ class ModelIdentity:
 
 @dataclass
 class SessionInfo:
-    """Result of handshake negotiation."""
+    """握手协商结果。"""
 
     session_id: str = ""
     mode: CommunicationMode = CommunicationMode.JSON
     local_identity: Optional[ModelIdentity] = None
     remote_identity: Optional[ModelIdentity] = None
-    thoughtrelay_map_id: str = ""  # non-empty if cross-model via Rosetta Stone
-    resolution_path: str = ""  # e.g. "hash_match", "structural_match", "json_fallback"
+    thoughtrelay_map_id: str = ""  # 非空表示通过 Rosetta Stone 进行跨模型传输
+    resolution_path: str = ""  # 例如 "hash_match"、"structural_match"、"json_fallback"
 
 
 @dataclass
 class THOUGHTRELAYMetadata:
-    """Decoded metadata from an THOUGHTRELAY message."""
+    """解码后的 THOUGHTRELAY 消息元数据。"""
 
     session_id: str = ""
     source_agent_id: str = ""
@@ -204,7 +203,7 @@ class THOUGHTRELAYMetadata:
 
 @dataclass
 class THOUGHTRELAYMessage:
-    """A fully decoded THOUGHTRELAY message: header + metadata + payload."""
+    """完整解码的 THOUGHTRELAY 消息：头部 + 元数据 + 载荷。"""
 
     header: THOUGHTRELAYHeader
     metadata: THOUGHTRELAYMetadata
@@ -213,9 +212,9 @@ class THOUGHTRELAYMessage:
 
     @property
     def embedding(self) -> np.ndarray:
-        """Backward-compatible access to payload as numpy array.
+        """向后兼容的载荷访问方式，以 numpy 数组返回。
 
-        Only valid for EMBEDDING and HIDDEN_STATE payload types.
+        仅对 EMBEDDING 和 HIDDEN_STATE 载荷类型有效。
         """
         if not self.payload:
             return np.array([], dtype=np.float32)

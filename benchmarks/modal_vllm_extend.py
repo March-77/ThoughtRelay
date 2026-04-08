@@ -1,4 +1,4 @@
-"""Modal test: extend pattern with repeated last token padding.
+"""Modal 测试: 带重复最后 token 填充的 extend 模式.
 
 Tests that the extend-pattern latent loop produces correct output
 on 5 GSM8K problems. Compares: baseline (no latent), extend (padded),

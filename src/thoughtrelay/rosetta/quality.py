@@ -1,31 +1,30 @@
-"""Per-transfer quality gate for cross-model rosetta projection.
+"""跨模型 rosetta projection 的单次传输质量门控。
 
-Assesses whether a given transfer is likely to produce useful results
-via latent projection, or whether JSON fallback is recommended.
+评估给定的传输是否可能通过 latent projection 产生有用的结果，
+或者是否建议使用 JSON 回退。
 
-Primary signal: source prompt token count. Single-embedding rosetta works
-for short structured prompts (<300 tokens) but degrades significantly for
-longer prompts. Validated across 4 benchmarks × 3 rosetta configurations:
-  - GSM8K cross-family: 65% at <300 tokens → 41% at 300-500 tokens
-  - HumanEval same-family: 61% at <300 → 40% at 300-500 → 19% at 500+
-  - Even reverse rosetta (strong config): 87% → 84% → 55% at 500+
-Prompt length is a zero-cost proxy for information density.
+主要信号：源提示 token 数量。单嵌入 rosetta 对短结构化提示
+（<300 token）有效，但对更长的提示会显著退化。
+已在 4 个基准 × 3 个 rosetta 配置上验证：
+  - GSM8K 跨族：65% (<300 token) → 41% (300-500 token)
+  - HumanEval 同族：61% (<300) → 40% (300-500) → 19% (500+)
+  - 即使是反向 rosetta（强配置）：87% → 84% → 55% (500+)
+提示长度是信息密度的零成本代理指标。
 
-Secondary signal (opt-in): effective rank ratio of hidden states. High
-effective rank means information is spread across many dimensions, which
-a single embedding cannot capture. Off by default; included for future
-validation.
+次要信号（可选）：隐状态的有效秩比率。高有效秩意味着信息
+分布在许多维度上，单个嵌入无法捕捉。默认关闭；
+为未来验证预留。
 
-Usage::
+用法::
 
     from thoughtrelay.rosetta.quality import assess_transfer
 
     result = assess_transfer(prompt_tokens=len(input_ids[0]))
     if result.recommend_latent:
-        # proceed with rosetta projection
+        # 继续使用 rosetta projection
         ...
     else:
-        # fall back to JSON text transfer
+        # 回退到 JSON 文本传输
         ...
 """
 
@@ -35,19 +34,19 @@ from typing import Any, Optional
 
 @dataclass
 class TransferQualityConfig:
-    """Configuration for the per-transfer quality gate.
+    """单次传输质量门控的配置。
 
-    Attributes:
-        max_prompt_tokens: Maximum prompt token count for which latent
-            transfer is recommended. Default 300, validated across GSM8K,
-            HumanEval, and HotpotQA rosetta benchmarks. Above 300 tokens,
-            accuracy drops 20-30pp across all configurations.
-        check_effective_rank: Whether to compute effective rank ratio
-            of hidden states as a secondary signal. Requires torch and
-            a hidden_states tensor. Off by default.
-        max_effective_rank_ratio: Threshold for effective rank ratio.
-            Above this, JSON fallback is recommended. Only used when
-            check_effective_rank=True.
+    属性:
+        max_prompt_tokens: 推荐使用 latent 传输的最大提示 token 数。
+            默认 300，已在 GSM8K、HumanEval 和 HotpotQA rosetta
+            基准上验证。超过 300 token 时，准确率在所有配置中
+            下降 20-30pp。
+        check_effective_rank: 是否计算隐状态的有效秩比率作为
+            次要信号。需要 torch 和 hidden_states 张量。
+            默认关闭。
+        max_effective_rank_ratio: 有效秩比率的阈值。
+            超过此值建议使用 JSON 回退。
+            仅在 check_effective_rank=True 时使用。
     """
 
     max_prompt_tokens: int = 300
@@ -57,15 +56,15 @@ class TransferQualityConfig:
 
 @dataclass
 class TransferQualityResult:
-    """Result of a per-transfer quality assessment.
+    """单次传输质量评估的结果。
 
-    Attributes:
-        recommend_latent: True if latent transfer is recommended,
-            False if JSON fallback is recommended.
-        prompt_tokens: The prompt token count that was assessed.
-        reason: Human-readable explanation of the recommendation.
-        effective_rank_ratio: Effective rank ratio of hidden states,
-            or None if not computed.
+    属性:
+        recommend_latent: 若推荐 latent 传输则为 True，
+            若推荐 JSON 回退则为 False。
+        prompt_tokens: 被评估的提示 token 数量。
+        reason: 人类可读的推荐解释。
+        effective_rank_ratio: 隐状态的有效秩比率，
+            若未计算则为 None。
     """
 
     recommend_latent: bool
@@ -75,18 +74,17 @@ class TransferQualityResult:
 
 
 def _compute_effective_rank_ratio(hidden_states: Any) -> float:
-    """Compute effective rank ratio of hidden states via SVD.
+    """通过 SVD 计算隐状态的有效秩比率。
 
-    The effective rank (Roy & Vetterli, 2007) measures how spread the
-    information is across singular values. A ratio near 1.0 means
-    information is uniformly spread (hard to compress into 1 embedding);
-    near 0.0 means it's concentrated in few dimensions.
+    有效秩 (Roy & Vetterli, 2007) 衡量信息在奇异值上分布的
+    程度。比率接近 1.0 表示信息均匀分布（难以压缩到 1 个嵌入中）；
+    接近 0.0 表示集中在少数维度上。
 
-    Args:
-        hidden_states: Array-like of shape [seq_len, D] or [1, seq_len, D].
+    参数:
+        hidden_states: 形状为 [seq_len, D] 或 [1, seq_len, D] 的类数组对象。
 
-    Returns:
-        Ratio in [0, 1] where higher means more spread.
+    返回:
+        [0, 1] 范围内的比率，越高表示分布越分散。
     """
     import numpy as np
 
@@ -95,29 +93,29 @@ def _compute_effective_rank_ratio(hidden_states: Any) -> float:
     else:
         t = np.asarray(hidden_states, dtype=np.float32)
 
-    # Squeeze batch dim if present: [1, seq, D] → [seq, D]
+    # 去除批次维度（如果存在）：[1, seq, D] → [seq, D]
     if t.ndim == 3:
         t = t.squeeze(0)
 
     if t.ndim != 2 or t.shape[0] < 2:
         return 0.0
 
-    # SVD on [seq_len, D]
+    # 在 [seq_len, D] 上进行 SVD
     s = np.linalg.svd(t, compute_uv=False)
 
-    # Avoid division by zero
+    # 避免除以零
     s_sum = s.sum()
     if s_sum == 0:
         return 0.0
 
-    # Normalized singular values → probability distribution
+    # 归一化奇异值 → 概率分布
     p = s / s_sum
 
-    # Shannon entropy of the distribution
+    # 分布的 Shannon 熵
     log_p = np.log(p + 1e-12)
     entropy = float(-(p * log_p).sum())
 
-    # Maximum entropy = log(min(seq_len, D))
+    # 最大熵 = log(min(seq_len, D))
     max_entropy = float(np.log(min(t.shape[0], t.shape[1])))
 
     if max_entropy == 0:
@@ -131,26 +129,26 @@ def assess_transfer(
     hidden_states: Any = None,
     config: Optional[TransferQualityConfig] = None,
 ) -> TransferQualityResult:
-    """Assess whether a cross-model transfer should use latent or JSON.
+    """评估跨模型传输应使用 latent 还是 JSON。
 
-    This is advisory — the caller decides how to act on the result.
+    此函数仅为建议 — 调用者自行决定如何处理结果。
 
-    Args:
-        prompt_tokens: Number of tokens in the source prompt.
-        hidden_states: Optional tensor of hidden states, shape
-            [seq_len, D] or [1, seq_len, D]. Only used when
-            config.check_effective_rank=True.
-        config: Quality gate configuration. Uses defaults if None.
+    参数:
+        prompt_tokens: 源提示中的 token 数量。
+        hidden_states: 可选的隐状态张量，形状为
+            [seq_len, D] 或 [1, seq_len, D]。仅在
+            config.check_effective_rank=True 时使用。
+        config: 质量门控配置。若为 None 则使用默认值。
 
-    Returns:
-        TransferQualityResult with recommendation and reasoning.
+    返回:
+        包含推荐和理由的 TransferQualityResult。
     """
     if config is None:
         config = TransferQualityConfig()
 
     effective_rank_ratio: Optional[float] = None
 
-    # Primary gate: prompt token count
+    # 主要门控：提示 token 数量
     if prompt_tokens > config.max_prompt_tokens:
         return TransferQualityResult(
             recommend_latent=False,
@@ -163,7 +161,7 @@ def assess_transfer(
             effective_rank_ratio=None,
         )
 
-    # Secondary gate: effective rank (opt-in)
+    # 次要门控：有效秩（可选）
     if config.check_effective_rank and hidden_states is not None:
         effective_rank_ratio = _compute_effective_rank_ratio(hidden_states)
         if effective_rank_ratio > config.max_effective_rank_ratio:

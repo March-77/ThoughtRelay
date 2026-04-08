@@ -1,4 +1,4 @@
-"""Modal benchmark: vLLM parity with HuggingFace GSM8K results.
+"""Modal 基准测试: vLLM parity with HuggingFace GSM8K results.
 
 Validates that the vLLM integration reproduces the HuggingFace accuracy
 baselines. Supports same-model latent, same-family rosetta, and
@@ -82,7 +82,7 @@ def run_benchmark(mode: str = "same-model", n: int = 5):
     src_tokenizer = AutoTokenizer.from_pretrained(SRC_MODEL)
     tgt_tokenizer = AutoTokenizer.from_pretrained(TGT_MODEL)
 
-    # Load GSM8K
+    # 加载 GSM8K
     ds = load_dataset("openai/gsm8k", "main", split="test")
     num_pat = re.compile(r"-?\d[\d,]*")
 

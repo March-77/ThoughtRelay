@@ -1,4 +1,4 @@
-"""Direct single-agent baseline for fan-out benchmark."""
+"""Direct single-agent baseline for fan-out 基准测试。"""
 
 import time
 from typing import Any, Dict, List
@@ -22,7 +22,7 @@ def run_direct_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Solve a single GSM8K problem with one agent (no chain)."""
+    """使用单个 Agent 解决单个 GSM8K 问题（无链式调用）。"""
     with gpu_memory_tracker(device) as mem:
         t0 = time.perf_counter()
 
@@ -84,7 +84,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on GSM8K samples."""
+    """在 GSM8K 样本上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

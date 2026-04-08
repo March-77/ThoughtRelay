@@ -1,4 +1,4 @@
-"""KV-cache utility functions for benchmarks."""
+"""基准测试的 KV-cache 工具函数。"""
 
 from typing import Any
 
@@ -6,7 +6,7 @@ import torch
 
 
 def get_past_length(past_kv: Any) -> int:
-    """Get sequence length from past_key_values (DynamicCache or legacy tuple)."""
+    """从 past_key_values 获取序列长度（DynamicCache 或旧版元组格式）。"""
     if past_kv is None:
         return 0
     try:
@@ -23,7 +23,7 @@ def get_past_length(past_kv: Any) -> int:
 
 
 def slice_tensor(tensor: torch.Tensor, tokens_to_keep: int) -> torch.Tensor:
-    """Slice a KV tensor to keep only the last `tokens_to_keep` positions."""
+    """切片 KV 张量，仅保留最后 `tokens_to_keep` 个位置。"""
     if tokens_to_keep <= 0:
         return tensor[..., 0:0, :].contiguous()
     keep = min(tokens_to_keep, tensor.shape[-2])
@@ -32,10 +32,10 @@ def slice_tensor(tensor: torch.Tensor, tokens_to_keep: int) -> torch.Tensor:
 
 
 def truncate_past(past_kv: Any, tokens_to_keep: int) -> Any:
-    """Truncate KV-cache to keep only the last `tokens_to_keep` tokens.
+    """截断 KV-cache，仅保留最后 `tokens_to_keep` 个 token。
 
-    Handles DynamicCache (transformers v5 with .layers API), and legacy
-    tuple-of-tuples format.
+    处理 DynamicCache（transformers v5 带 .layers API）和旧版
+    元组嵌套格式。
     """
     if past_kv is None or tokens_to_keep <= 0:
         return None
@@ -50,7 +50,7 @@ def truncate_past(past_kv: Any, tokens_to_keep: int) -> Any:
             return new_cache
     except ImportError:
         pass
-    # Legacy tuple-of-tuples format
+    # 旧版元组嵌套格式
     trimmed_layers = []
     for layer in past_kv:
         if isinstance(layer, tuple):

@@ -1,17 +1,16 @@
-"""Abstract base class for THOUGHTRELAY engine connectors.
+"""THOUGHTRELAY 引擎连接器的抽象基类。
 
-Extension policy
-----------------
-New methods added to ``EngineConnector`` will **always** have default
-implementations.  Existing abstract methods will not be removed or have
-their signatures changed.  This guarantees that any connector written
-against v1.0 will work on v1.x without modification.
+扩展策略
+--------
+新增到 ``EngineConnector`` 的方法将**始终**具有默认实现。
+现有抽象方法不会被移除或更改签名。这保证了针对 v1.0 编写的
+任何连接器都能在 v1.x 上无需修改地工作。
 
-Minimal connector
------------------
-A minimal connector need only implement ``get_model_identity()`` and
-override ``generate()``.  All other methods have concrete defaults that
-raise ``NotImplementedError`` with descriptive messages.
+最小连接器
+----------
+最小连接器只需实现 ``get_model_identity()`` 并重写 ``generate()``。
+所有其他方法都有具体的默认实现，会抛出带有描述性消息的
+``NotImplementedError``。
 """
 
 from abc import ABC, abstractmethod
@@ -20,17 +19,17 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 from ..errors import EngineNotAvailableError
 from ..types import ModelIdentity
 
-# Type aliases for engine-agnostic tensors.
-# These are Any at runtime (torch is optional) but document intent.
+# 引擎无关的张量类型别名。
+# 运行时为 Any（torch 是可选的），但用于文档化意图。
 TensorLike = Any
-"""A tensor-like object: torch.Tensor, numpy.ndarray, or similar."""
+"""张量类对象：torch.Tensor、numpy.ndarray 或类似对象。"""
 
 KVCache = Any
-"""KV-cache: DynamicCache, tuple of (K, V) tuples, or None."""
+"""KV-cache：DynamicCache、(K, V) 元组的元组，或 None。"""
 
 
 def _render_prompt(tokenizer: Any, messages: List[Dict[str, str]]) -> str:
-    """Render chat messages using the tokenizer's chat template, with fallback."""
+    """使用 tokenizer 的聊天模板渲染聊天消息，带有回退机制。"""
     tpl = getattr(tokenizer, "chat_template", None)
     if tpl:
         return tokenizer.apply_chat_template(
@@ -41,14 +40,14 @@ def _render_prompt(tokenizer: Any, messages: List[Dict[str, str]]) -> str:
         role = msg.get("role", "user")
         content = msg.get("content", "")
         segments.append(f"<|{role}|>\n{content}\n</|{role}|>")
-    segments.append("<|assistant|>")
+    segments.append("####")
     return "\n".join(segments)
 
 
 def _tokenize_prompt(
     tokenizer: Any, prompt_text: str, device: str
 ) -> Tuple[Any, Any]:
-    """Tokenize rendered prompt, returning (input_ids, attention_mask)."""
+    """对渲染后的 prompt 进行分词，返回 (input_ids, attention_mask)。"""
     encoded = tokenizer(
         prompt_text, return_tensors="pt", add_special_tokens=False
     )
@@ -64,29 +63,28 @@ def _tokenize_prompt(
 
 
 class EngineConnector(ABC):
-    """Abstract interface for model inference backends.
+    """模型推理后端的抽象接口。
 
-    Implementations wrap specific engines (HuggingFace, vLLM, llama.cpp,
-    Ollama) to provide a uniform interface for latent communication.
+    实现类封装特定引擎（HuggingFace、vLLM、llama.cpp、Ollama），
+    为隐式通信提供统一接口。
 
-    **Extension policy:** New methods added to this class will always
-    have default implementations.  Subclasses need only implement
-    :meth:`get_model_identity` and override :meth:`generate`.  All other
-    methods have sensible defaults.
+    **扩展策略：** 新增到此类的方法将始终具有默认实现。
+    子类只需实现 :meth:`get_model_identity` 并重写 :meth:`generate`。
+    所有其他方法都有合理的默认值。
 
-    **Capability model:** Check :attr:`can_think` before calling
-    :meth:`think`.  Cross-model parameters (``source=``, ``cross_model=``)
-    are connector-specific and not part of this ABC.
+    **能力模型：** 在调用 :meth:`think` 之前检查 :attr:`can_think`。
+    跨模型参数（``source=``、``cross_model=``）是连接器特定的，
+    不属于此 ABC 的一部分。
 
-    **Factory methods** are connector-specific (``from_pretrained()``,
-    ``from_ollama()``, etc.) and not part of this interface.
+    **工厂方法**是连接器特定的（``from_pretrained()``、``from_ollama()`` 等），
+    不属于此接口的一部分。
     """
 
     @abstractmethod
     def get_model_identity(self) -> ModelIdentity:
-        """Extract model identity for handshake."""
+        """提取模型身份用于握手。"""
 
-    # --- Low-level API (optional — override for engines with tensor access) ---
+    # --- 底层 API（可选 — 重写以支持具有张量访问权限的引擎）---
 
     def extract_hidden_state(
         self,
@@ -94,15 +92,15 @@ class EngineConnector(ABC):
         attention_mask: Optional[TensorLike] = None,
         past_key_values: Optional[KVCache] = None,
     ) -> Tuple[TensorLike, TensorLike, KVCache]:
-        """Run forward pass and extract hidden states.
+        """运行前向传播并提取隐藏状态。
 
-        Args:
-            input_ids: Token IDs tensor [batch, seq_len].
-            attention_mask: Attention mask tensor.
-            past_key_values: Optional KV-cache from prior turns.
+        参数:
+            input_ids: Token ID 张量 [batch, seq_len]。
+            attention_mask: 注意力掩码张量。
+            past_key_values: 可选的先前轮次的 KV-cache。
 
-        Returns:
-            Tuple of (last_hidden_state, all_hidden_states, past_key_values).
+        返回:
+            (last_hidden_state, all_hidden_states, past_key_values) 元组。
         """
         raise NotImplementedError(
             f"{type(self).__name__} does not expose raw hidden states. "
@@ -118,18 +116,18 @@ class EngineConnector(ABC):
         temperature: float = 0.7,
         top_p: float = 0.95,
     ) -> Tuple[Any, Any]:
-        """Generate text from injected embeddings.
+        """从注入的嵌入生成文本。
 
-        Args:
-            inputs_embeds: Embedding tensor [batch, seq_len, hidden_dim].
-            attention_mask: Attention mask tensor.
-            past_key_values: Optional KV-cache.
-            max_new_tokens: Maximum tokens to generate.
-            temperature: Sampling temperature.
-            top_p: Nucleus sampling threshold.
+        参数:
+            inputs_embeds: 嵌入张量 [batch, seq_len, hidden_dim]。
+            attention_mask: 注意力掩码张量。
+            past_key_values: 可选的 KV-cache。
+            max_new_tokens: 最大生成 token 数。
+            temperature: 采样温度。
+            top_p: 核采样阈值。
 
-        Returns:
-            Tuple of (generated_text_list, past_key_values).
+        返回:
+            (generated_text_list, past_key_values) 元组。
         """
         raise NotImplementedError(
             f"{type(self).__name__} does not support embedding injection. "
@@ -137,39 +135,39 @@ class EngineConnector(ABC):
         )
 
     def get_embedding_weights(self) -> Tuple[Optional[TensorLike], Optional[TensorLike]]:
-        """Get input and output embedding weight matrices.
+        """获取输入和输出嵌入权重矩阵。
 
-        Returns:
-            Tuple of (input_embedding_weight, output_embedding_weight).
-            Returns (None, None) if not available.
+        返回:
+            (input_embedding_weight, output_embedding_weight) 元组。
+            不可用时返回 (None, None)。
         """
         return (None, None)
 
     def tokenize(self, text: str) -> Any:
-        """Tokenize text into input IDs.
+        """将文本分词为 input ID。
 
-        Args:
-            text: Input text string.
+        参数:
+            text: 输入文本字符串。
 
-        Returns:
-            Token IDs (format depends on connector: torch.Tensor, list, etc.).
+        返回:
+            Token ID（格式取决于连接器：torch.Tensor、list 等）。
         """
         raise NotImplementedError(
             f"{type(self).__name__} does not expose tokenization."
         )
 
     def needs_realignment(self) -> bool:
-        """Check if this model needs realignment (untied weights)."""
+        """检查此模型是否需要对齐（权重未绑定）。"""
         return False
 
-    # --- High-level API ---
+    # --- 高层 API ---
 
     @property
     def can_think(self) -> bool:
-        """Whether this connector supports latent thinking steps (think()).
+        """此连接器是否支持隐式思考步骤 (think())。
 
-        Only connectors with full hidden state access (e.g. HuggingFaceConnector)
-        return True. Check this before calling think().
+        只有具有完整隐藏状态访问权限的连接器（例如 HuggingFaceConnector）
+        返回 True。在调用 think() 之前检查此项。
         """
         return False
 
@@ -180,23 +178,22 @@ class EngineConnector(ABC):
         context: Optional[Any] = None,
         **kwargs: Any,
     ) -> Any:
-        """Generate latent context via thinking steps.
+        """通过思考步骤生成隐式上下文。
 
-        Performs ``steps`` forward passes to build a KV-cache representing
-        the model's internal reasoning about the prompt, without producing
-        any text output.
+        执行 ``steps`` 次前向传播来构建 KV-cache，
+        表示模型对 prompt 的内部推理过程，不产生任何文本输出。
 
-        Args:
-            prompt: A string (wrapped as user message) or list of chat messages.
-            steps: Number of latent thinking steps.
-            context: Optional THOUGHTRELAYContext from a prior think() call to continue from.
-            **kwargs: Connector-specific options.
+        参数:
+            prompt: 字符串（包装为用户消息）或聊天消息列表。
+            steps: 隐式思考步数。
+            context: 可选的先前 think() 调用产生的 THOUGHTRELAYContext，用于继续。
+            **kwargs: 连接器特定选项。
 
-        Returns:
-            THOUGHTRELAYContext with the accumulated KV-cache.
+        返回:
+            包含累积 KV-cache 的 THOUGHTRELAYContext。
 
-        Raises:
-            EngineNotAvailableError: If this connector doesn't support latent thinking.
+        异常:
+            EngineNotAvailableError: 如果此连接器不支持隐式思考。
         """
         raise EngineNotAvailableError(
             f"{type(self).__name__} (think() is not supported. "
@@ -215,23 +212,23 @@ class EngineConnector(ABC):
         do_sample: bool = True,
         **kwargs: Any,
     ) -> str:
-        """Generate text, optionally conditioned on latent context.
+        """生成文本，可选地以隐式上下文为条件。
 
-        Args:
-            prompt: A string (wrapped as user message) or list of chat messages.
-            context: Optional THOUGHTRELAYContext from think() to condition generation on.
-            max_new_tokens: Maximum tokens to generate.
-            temperature: Sampling temperature.
-            top_p: Nucleus sampling threshold.
-            do_sample: Whether to use sampling (True) or greedy decoding (False).
-            **kwargs: Connector-specific options (e.g. ``source=``,
-                ``cross_model=`` for rosetta-capable connectors).
+        参数:
+            prompt: 字符串（包装为用户消息）或聊天消息列表。
+            context: 可选的 think() 产生的 THOUGHTRELAYContext，用于条件生成。
+            max_new_tokens: 最大生成 token 数。
+            temperature: 采样温度。
+            top_p: 核采样阈值。
+            do_sample: 是否使用采样 (True) 或贪心解码 (False)。
+            **kwargs: 连接器特定选项（例如 ``source=``、
+                ``cross_model=`` 用于支持 Rosetta Stone 的连接器）。
 
-        Returns:
-            Generated text string.
+        返回:
+            生成的文本字符串。
 
-        Raises:
-            NotImplementedError: If not implemented by this connector.
+        异常:
+            NotImplementedError: 如果此连接器未实现。
         """
         raise NotImplementedError(
             f"generate() is not implemented by {type(self).__name__}. "

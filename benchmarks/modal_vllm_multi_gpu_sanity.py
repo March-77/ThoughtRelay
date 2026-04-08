@@ -1,4 +1,4 @@
-"""Modal sanity: 2 GPUs, both models loaded simultaneously.
+"""Modal 健全性测试: 2 GPUs, both models loaded simultaneously.
 
 Agent A (Qwen 7B, GPU memory share) thinks, projects rosetta embedding.
 Agent B (Qwen 1.5B, same GPU memory share) loads and generates.

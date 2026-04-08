@@ -1,4 +1,4 @@
-"""Direct single-agent baseline for HotpotQA."""
+"""HotpotQA 的直接单 Agent 基线。"""
 
 import time
 from typing import Any, Dict, List
@@ -23,7 +23,7 @@ def run_direct_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Solve a single HotpotQA problem with one agent."""
+    """使用单个 Agent 解决单个 HotpotQA 问题。"""
     paragraphs_text = format_paragraphs(paragraphs)
 
     with gpu_memory_tracker(device) as mem:
@@ -92,7 +92,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on HotpotQA samples."""
+    """在 HotpotQA 样本上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

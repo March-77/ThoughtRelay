@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Full benchmark suite: THOUGHTRELAY vs JSON across dimensions, dtypes, and compression.
+"""完整基准测试套件: THOUGHTRELAY 与 JSON 在不同维度、数据类型和压缩率下的对比。
 
-Outputs:
-  - Markdown table to stdout
-  - JSON results to benchmarks/results/benchmark_results.json
+输出:
+  - Markdown 表格输出到标准输出
+  - JSON 结果保存到 benchmarks/results/benchmark_results.json
 """
 
 import json
@@ -23,7 +23,7 @@ RESULTS_DIR = Path(__file__).parent / "results"
 
 
 def benchmark_size(emb: np.ndarray, dim: int, dtype: str) -> dict:
-    """Measure encoded sizes."""
+    """测量编码后大小。"""
     thoughtrelay_raw = thoughtrelay.encode(emb, model_id="bench")
     thoughtrelay_fast = thoughtrelay.encode(emb, model_id="bench", compression=thoughtrelay.CompressionLevel.FAST)
     thoughtrelay_balanced = thoughtrelay.encode(emb, model_id="bench", compression=thoughtrelay.CompressionLevel.BALANCED)
@@ -44,28 +44,28 @@ def benchmark_size(emb: np.ndarray, dim: int, dtype: str) -> dict:
 
 
 def benchmark_speed(emb: np.ndarray, iterations: int = ITERATIONS) -> dict:
-    """Measure encode/decode latency."""
+    """测量编码/解码延迟。"""
     thoughtrelay_raw = thoughtrelay.encode(emb, model_id="bench")
 
-    # Encode (no compression)
+    # 编码（无压缩）
     t0 = time.perf_counter()
     for _ in range(iterations):
         thoughtrelay.encode(emb, model_id="bench")
     encode_us = (time.perf_counter() - t0) / iterations * 1e6
 
-    # Encode (balanced compression)
+    # 编码（平衡压缩）
     t0 = time.perf_counter()
     for _ in range(iterations):
         thoughtrelay.encode(emb, model_id="bench", compression=thoughtrelay.CompressionLevel.BALANCED)
     encode_compressed_us = (time.perf_counter() - t0) / iterations * 1e6
 
-    # Decode (no compression)
+    # 解码（无压缩）
     t0 = time.perf_counter()
     for _ in range(iterations):
         thoughtrelay.decode(thoughtrelay_raw)
     decode_us = (time.perf_counter() - t0) / iterations * 1e6
 
-    # Decode (compressed)
+    # 解码（已压缩）
     thoughtrelay_compressed = thoughtrelay.encode(emb, model_id="bench", compression=thoughtrelay.CompressionLevel.BALANCED)
     t0 = time.perf_counter()
     for _ in range(iterations):
@@ -85,7 +85,7 @@ def main():
 
     all_results = {"size": [], "speed": []}
 
-    # --- Size benchmarks ---
+    # --- 大小基准测试 ---
     print("## Size Comparison: THOUGHTRELAY vs JSON\n")
     print(f"| Dim   | dtype   | THOUGHTRELAY raw | THOUGHTRELAY+zstd | JSON      | Ratio (raw) | Ratio (zstd) |")
     print(f"|-------|---------|---------|----------|-----------|-------------|--------------|")
@@ -101,7 +101,7 @@ def main():
                   f"{result['thoughtrelay_balanced']:>8,} | {result['json']:>9,} | "
                   f"{result['ratio_raw']:>10.1f}x | {result['ratio_balanced']:>11.1f}x |")
 
-    # --- Speed benchmarks ---
+    # --- 速度基准测试 ---
     print(f"\n## Encode/Decode Latency ({ITERATIONS} iterations)\n")
     print(f"| Dim   | dtype   | Encode (µs) | Enc+zstd (µs) | Decode (µs) | Dec+zstd (µs) |")
     print(f"|-------|---------|-------------|---------------|-------------|----------------|")
@@ -119,7 +119,7 @@ def main():
                   f"{speed['encode_compressed_us']:>13.1f} | {speed['decode_us']:>11.1f} | "
                   f"{speed['decode_compressed_us']:>14.1f} |")
 
-    # --- Save results ---
+    # --- 保存结果 ---
     results_path = RESULTS_DIR / "benchmark_results.json"
     with open(results_path, "w", encoding="utf-8") as f:
         json.dump(all_results, f, indent=2)

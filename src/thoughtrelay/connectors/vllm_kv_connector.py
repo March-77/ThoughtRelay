@@ -1,14 +1,13 @@
-"""THOUGHTRELAY KV-cache connector plugin for vLLM.
+"""THOUGHTRELAY 用于 vLLM 的 KV-cache 连接器插件。
 
-Implements KVConnectorBase_V1 for multi-agent KV-cache transfer.
-Agent A's request produces a KV-cache that is saved to a file-based store.
-Agent B's request loads it as a prefix and generates from Agent A's computation.
+实现 KVConnectorBase_V1 用于多智能体 KV-cache 传输。
+智能体 A 的请求产生一个 KV-cache，保存到基于文件的存储中。
+智能体 B 的请求将其作为前缀加载，并基于智能体 A 的计算进行生成。
 
-The connector handles per-request KV extraction from vLLM's paged attention
-buffer using block_ids and slot_mapping, following the same pattern as
-vLLM's ExampleConnector.
+该连接器使用 block_ids 和 slot_mapping 处理从 vLLM 分页注意力
+缓冲区中逐请求提取 KV，遵循与 vLLM ExampleConnector 相同的模式。
 
-FRAGILE(vllm): F1 -- block_ids[0] single cache group
+FRAGILE(vllm): F1 -- block_ids[0] 单缓存组
 """
 
 import hashlib
@@ -29,26 +28,26 @@ from ._vllm_compat import (
 
 logger = logging.getLogger(__name__)
 
-# Module-level shared state between scheduler and worker connector instances.
-# vLLM creates separate SCHEDULER and WORKER connector instances. In
-# UniProcExecutor they share a process; in MultiProcExecutor they don't.
-# We use module-level dicts (works for UniProc) with FileKVStore fallback
-# for cross-process scenarios.
+# 调度器和 worker 连接器实例之间的模块级共享状态。
+# vLLM 创建单独的 SCHEDULER 和 WORKER 连接器实例。
+# 在 UniProcExecutor 中它们共享一个进程；在 MultiProcExecutor 中不共享。
+# 我们使用模块级字典（适用于 UniProc），并以 FileKVStore 作为
+# 跨进程场景的回退。
 
-# request_id → store_key (prompt hash). Scheduler sets, worker reads.
+# request_id → store_key（prompt 哈希）。调度器设置，worker 读取。
 _REQUEST_STORE_KEYS: Dict[str, str] = {}
 
-# request_id → THOUGHTRELAYReqMeta for pending loads. Scheduler sets via
-# update_state_after_alloc, worker reads via start_load_kv.
+# request_id → 待加载的 THOUGHTRELAYReqMeta。调度器通过
+# update_state_after_alloc 设置，worker 通过 start_load_kv 读取。
 _PENDING_LOADS: Dict[str, Any] = {}
 
-# store_key → projected embedding tensor (CPU). Model plugin sets after
-# cross-model rosetta projection, connector flushes to FileKVStore.
+# store_key → 投影的嵌入张量（CPU）。模型插件在跨模型
+# Rosetta Stone 投影后设置，连接器刷新到 FileKVStore。
 _PROJECTED_EMBEDDINGS: Dict[str, Any] = {}
 
 
 # ---------------------------------------------------------------------------
-# KVStore protocol + FileKVStore implementation
+# KVStore 协议 + FileKVStore 实现
 # ---------------------------------------------------------------------------
 
 @runtime_checkable
@@ -61,32 +60,31 @@ class KVStore(Protocol):
 
 
 class FileKVStore:
-    """File-based KV store using torch.save for tensor I/O.
+    """使用 torch.save 进行张量 I/O 的基于文件的 KV 存储。
 
-    Entries are cleaned up via two mechanisms:
+    条目通过两种机制清理：
 
-    1. **Explicit delete** — callers invoke ``delete(key)`` when done.
-       The KV connector calls this in ``request_finished`` after Agent B
-       consumes Agent A's data.
-    2. **TTL reaper** — a daemon thread deletes entries whose ``meta.txt``
-       or ``projected.pt`` is older than ``ttl`` seconds. This catches
-       leaked entries from crashes or missed cleanup. Runs every 60s.
+    1. **显式删除** — 调用方在完成后调用 ``delete(key)``。
+       KV 连接器在智能体 B 消费智能体 A 的数据后，
+       在 ``request_finished`` 中调用此方法。
+    2. **TTL 清理器** — 守护线程删除 ``meta.txt`` 或
+       ``projected.pt`` 早于 ``ttl`` 秒的条目。
+       这捕获了崩溃或遗漏清理导致的泄漏条目。每 60 秒运行一次。
 
-    Design decision: KV entries produced by latent thinking are assumed
-    to be consumed once and discarded. If multi-consumer reuse is needed
-    in the future, the TTL can be extended or the explicit-delete call
-    removed from request_finished.
+    设计决策：隐式思考产生的 KV 条目假定为一次性消费后丢弃。
+    如果将来需要多消费者复用，可以延长 TTL 或从
+    request_finished 中移除显式删除调用。
     """
 
-    _DEFAULT_TTL = 300  # 5 minutes
-    _REAPER_INTERVAL = 60  # seconds
+    _DEFAULT_TTL = 300  # 5 分钟
+    _REAPER_INTERVAL = 60  # 秒
 
     def __init__(self, store_dir: str, ttl: Optional[int] = None):
         self._dir = Path(store_dir)
         self._dir.mkdir(parents=True, exist_ok=True)
         self._ttl = ttl if ttl is not None else self._DEFAULT_TTL
 
-        # Start background reaper thread (daemon — dies with process)
+        # 启动后台清理器线程（守护线程 — 随进程退出）
         if self._ttl > 0:
             self._reaper = threading.Thread(
                 target=self._reap_loop, daemon=True, name="thoughtrelay-store-reaper",
@@ -94,7 +92,7 @@ class FileKVStore:
             self._reaper.start()
 
     def _reap_loop(self) -> None:
-        """Background loop that deletes expired entries."""
+        """删除过期条目的后台循环。"""
         import time as _time
 
         while True:
@@ -102,10 +100,10 @@ class FileKVStore:
             try:
                 self._reap_expired()
             except Exception:
-                pass  # Never crash the reaper
+                pass  # 永远不要让清理器崩溃
 
     def _reap_expired(self) -> None:
-        """Delete entries older than TTL based on file mtime."""
+        """基于文件 mtime 删除早于 TTL 的条目。"""
         import shutil
         import time as _time
 
@@ -115,7 +113,7 @@ class FileKVStore:
         for entry in self._dir.iterdir():
             if not entry.is_dir():
                 continue
-            # Check mtime of meta.txt or projected.pt (whichever exists)
+            # 检查 meta.txt 或 projected.pt 的 mtime（取存在的那个）
             marker = entry / "meta.txt"
             if not marker.exists():
                 marker = entry / "projected.pt"
@@ -178,13 +176,13 @@ class FileKVStore:
             return 0
 
     def save_projected(self, key: str, tensor: Any) -> None:
-        """Save a projected embedding for cross-model transfer."""
+        """保存用于跨模型传输的投影嵌入。"""
         import torch
         key_dir = self._key_dir(key)
         key_dir.mkdir(parents=True, exist_ok=True)
         target = key_dir / "projected.pt"
         tmp = target.with_suffix(".pt.tmp")
-        # Handle numpy arrays from projection functions
+        # 处理来自投影函数的 numpy 数组
         if hasattr(tensor, "cpu"):
             t = tensor.cpu()
         else:
@@ -193,7 +191,7 @@ class FileKVStore:
         os.rename(str(tmp), str(target))
 
     def load_projected(self, key: str) -> Optional[Any]:
-        """Load a projected embedding for cross-model transfer."""
+        """加载用于跨模型传输的投影嵌入。"""
         import torch
         path = self._key_dir(key) / "projected.pt"
         if not path.exists():
@@ -201,7 +199,7 @@ class FileKVStore:
         return torch.load(path, map_location="cpu", weights_only=True)
 
     def has_projected(self, key: str) -> bool:
-        """Check if a projected embedding exists for this key."""
+        """检查此键是否存在投影嵌入。"""
         return (self._key_dir(key) / "projected.pt").exists()
 
     def delete(self, key: str) -> None:
@@ -212,12 +210,12 @@ class FileKVStore:
 
 
 # ---------------------------------------------------------------------------
-# Metadata
+# 元数据
 # ---------------------------------------------------------------------------
 
 @dataclass
 class THOUGHTRELAYReqMeta:
-    """Per-request metadata for KV connector operations."""
+    """KV 连接器操作的逐请求元数据。"""
 
     request_id: str
     store_key: str
@@ -230,8 +228,8 @@ class THOUGHTRELAYReqMeta:
     def from_request(cls, request: Any, store_key: str = "") -> "THOUGHTRELAYReqMeta":
         req_id = str(getattr(request, "request_id", "default"))
         if not store_key:
-            # Check kv_transfer_params for explicit store_key (set via
-            # SamplingParams(extra_args={"kv_transfer_params": {"store_key": "..."}})
+            # 检查 kv_transfer_params 中的显式 store_key
+            # （通过 SamplingParams(extra_args={"kv_transfer_params": {"store_key": "..."}}) 设置）
             kv_params = getattr(request, "kv_transfer_params", None)
             if isinstance(kv_params, dict):
                 store_key = kv_params.get("store_key", "")
@@ -250,15 +248,15 @@ class THOUGHTRELAYConnectorMetadata(KVConnectorMetadata):
 
 
 # ---------------------------------------------------------------------------
-# Slot mapping helpers
+# Slot mapping 辅助函数
 # ---------------------------------------------------------------------------
 
 def _compute_slot_mapping(block_ids: List[int], block_size: int, num_tokens: int) -> Any:
-    """Compute physical slot indices from block IDs.
+    """从 block ID 计算物理 slot 索引。
 
-    slot = block_id * block_size + offset_within_block
+    slot = block_id * block_size + block 内偏移
 
-    Following the ExampleConnector pattern from vLLM.
+    遵循 vLLM ExampleConnector 模式。
     """
     import torch
 
@@ -269,14 +267,14 @@ def _compute_slot_mapping(block_ids: List[int], block_size: int, num_tokens: int
 
 
 def _extract_request_kv(kv_cache: Any, slot_mapping: Any) -> Any:
-    """Extract per-request KV entries from the full paged buffer.
+    """从完整分页缓冲区提取逐请求 KV 条目。
 
-    Args:
-        kv_cache: Full paged buffer [2, num_blocks, block_size, num_kv_heads, head_dim]
-        slot_mapping: Physical slot indices [num_tokens]
+    参数:
+        kv_cache: 完整分页缓冲区 [2, num_blocks, block_size, num_kv_heads, head_dim]
+        slot_mapping: 物理 slot 索引 [num_tokens]
 
-    Returns:
-        Per-request KV [2, num_tokens, num_kv_heads * head_dim]
+    返回:
+        逐请求 KV [2, num_tokens, num_kv_heads * head_dim]
     """
     slot_mapping = slot_mapping.to(kv_cache.device)
     num_pages = kv_cache.shape[1]
@@ -286,12 +284,12 @@ def _extract_request_kv(kv_cache: Any, slot_mapping: Any) -> Any:
 
 
 def _inject_request_kv(kv_cache: Any, slot_mapping: Any, kv_data: Any) -> None:
-    """Inject per-request KV entries into the paged buffer.
+    """将逐请求 KV 条目注入分页缓冲区。
 
-    Args:
-        kv_cache: Full paged buffer [2, num_blocks, block_size, num_kv_heads, head_dim]
-        slot_mapping: Physical slot indices [num_tokens]
-        kv_data: Per-request KV [2, num_tokens, num_kv_heads * head_dim]
+    参数:
+        kv_cache: 完整分页缓冲区 [2, num_blocks, block_size, num_kv_heads, head_dim]
+        slot_mapping: 物理 slot 索引 [num_tokens]
+        kv_data: 逐请求 KV [2, num_tokens, num_kv_heads * head_dim]
     """
     slot_mapping = slot_mapping.to(kv_cache.device)
     kv_data = kv_data.to(kv_cache.device)
@@ -302,30 +300,30 @@ def _inject_request_kv(kv_cache: Any, slot_mapping: Any, kv_data: Any) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Main connector
+# 主连接器
 # ---------------------------------------------------------------------------
 
 class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
-    """THOUGHTRELAY KV-cache connector for multi-agent transfer via vLLM.
+    """THOUGHTRELAY 用于通过 vLLM 进行多智能体传输的 KV-cache 连接器。
 
-    Agent A's request: model plugin runs latent steps, request finishes,
-    connector extracts per-request KV from paged buffer and saves to store.
+    智能体 A 的请求：模型插件运行隐式步骤，请求完成，
+    连接器从分页缓冲区提取逐请求 KV 并保存到存储。
 
-    Agent B's request: connector detects matching KV in store, tells scheduler
-    about external tokens, injects stored KV into allocated blocks before
-    forward pass.
+    智能体 B 的请求：连接器检测存储中匹配的 KV，
+    告知调度器外部 token，在前向传播之前将存储的 KV
+    注入到分配的块中。
 
-    Requires UniProcExecutor (single-process vLLM). Module-level shared
-    state (``_REQUEST_STORE_KEYS``, ``_PENDING_LOADS``, ``_PROJECTED_EMBEDDINGS``)
-    is not process-safe and will not work with MultiProcExecutor.
+    需要 UniProcExecutor（单进程 vLLM）。模块级共享状态
+    （``_REQUEST_STORE_KEYS``、``_PENDING_LOADS``、``_PROJECTED_EMBEDDINGS``）
+    不是进程安全的，无法与 MultiProcExecutor 一起工作。
 
-    Configuration via kv_connector_extra_config:
-        thoughtrelay_latent_steps: Number of latent thinking steps (default: 20)
-        thoughtrelay_store_dir: Directory for KV-cache files (default: /tmp/thoughtrelay_kv_store)
-        thoughtrelay_store_ttl: TTL in seconds for store entries (default: 300)
-        thoughtrelay_target_model: Target model for cross-model rosetta (optional)
-        thoughtrelay_source_model: Source model HF ID, needed when the model is
-            loaded from a local path (optional, auto-detected from config)
+    通过 kv_connector_extra_config 配置:
+        thoughtrelay_latent_steps: 隐式思考步数（默认: 20）
+        thoughtrelay_store_dir: KV-cache 文件目录（默认: /tmp/thoughtrelay_kv_store）
+        thoughtrelay_store_ttl: 存储条目的 TTL 秒数（默认: 300）
+        thoughtrelay_target_model: 跨模型 Rosetta Stone 的目标模型（可选）
+        thoughtrelay_source_model: 源模型 HF ID，从本地路径加载模型时需要
+            （可选，从配置自动检测）
     """
 
     def __init__(self, vllm_config=None, role=None, kv_cache_config=None, **kwargs):
@@ -344,11 +342,11 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         else:
             self._role = role
 
-        # Bridge config to model plugin via env vars. vLLM creates exactly
-        # one connector per role, so the process-wide env vars are safe.
-        # Note: the model plugin's __init__ may run BEFORE the connector's
-        # __init__ (vLLM loads the model first). Callers should pre-set
-        # these env vars before creating the engine as a workaround.
+        # 通过环境变量将配置桥接到模型插件。vLLM 每个角色创建
+        # 恰好一个连接器，因此进程级环境变量是安全的。
+        # 注意：模型插件的 __init__ 可能先于连接器的
+        # __init__ 运行（vLLM 先加载模型）。
+        # 调用方应在创建引擎之前预设这些环境变量作为变通方案。
         latent_steps = self._extra_config.get("thoughtrelay_latent_steps", 20)
         os.environ["THOUGHTRELAY_LATENT_STEPS"] = str(latent_steps)
 
@@ -358,16 +356,15 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         else:
             os.environ.pop("THOUGHTRELAY_TARGET_MODEL", None)
 
-        # Optional: explicit source model ID for tokenizer loading.
-        # Needed when the source model is loaded from a local path
-        # that doesn't match its HuggingFace ID.
+        # 可选：显式的源模型 ID，用于 tokenizer 加载。
+        # 当源模型从本地路径加载且与 HuggingFace ID 不匹配时需要。
         source_model = self._extra_config.get("thoughtrelay_source_model", "")
         if source_model:
             os.environ["THOUGHTRELAY_SOURCE_MODEL"] = source_model
         else:
             os.environ.pop("THOUGHTRELAY_SOURCE_MODEL", None)
 
-        # Store
+        # 存储
         store_dir = self._extra_config.get(
             "thoughtrelay_store_dir",
             os.environ.get("THOUGHTRELAY_KV_STORE_DIR", "/tmp/thoughtrelay_kv_store"),
@@ -375,26 +372,26 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         store_ttl = self._extra_config.get("thoughtrelay_store_ttl", FileKVStore._DEFAULT_TTL)
         self._store = FileKVStore(store_dir, ttl=store_ttl)
 
-        # Block size for slot mapping computation
+        # Slot mapping 计算的块大小
         self._block_size = 16
         if vllm_config is not None:
             cache_config = getattr(vllm_config, "cache_config", None)
             if cache_config is not None:
                 self._block_size = getattr(cache_config, "block_size", 16)
 
-        # GPU KV cache buffers (set via register_kv_caches)
+        # GPU KV 缓存缓冲区（通过 register_kv_caches 设置）
         self._kv_caches: Optional[Dict[str, Any]] = None
 
-        # Pending save data (from worker save_kv_layer → wait_for_save)
+        # 待保存数据（来自 worker save_kv_layer → wait_for_save）
         self._pending_saves: Dict[str, Dict] = {}
-        # Pending load metadata (from scheduler → worker)
+        # 待加载元数据（来自调度器 → worker）
         self._pending_loads: Dict[str, THOUGHTRELAYReqMeta] = {}
         self._lock = threading.RLock()
         self._save_error_count = 0
         self._save_thread: Optional[threading.Thread] = None
 
-        # Cross-model mode: skip KV layer saves (useless to a different model).
-        # The projected embedding is saved synchronously in wait_for_save.
+        # 跨模型模式：跳过 KV 层保存（对不同的模型无用）。
+        # 投影嵌入在 wait_for_save 中同步保存。
         self._cross_model_only = bool(target_model)
 
         logger.info(
@@ -413,20 +410,20 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
     def requires_piecewise_for_cudagraph(self) -> bool:
         return True
 
-    # ----- Save side (Agent A finishes → KV extracted and saved) -----
+    # ----- 保存端（智能体 A 完成 → KV 提取并保存）-----
 
     def save_kv_layer(self, layer_name: str, kv_tensor: Any,
                       attn_metadata: Any, **kwargs) -> None:
-        """Extract per-request KV from the paged buffer during forward.
+        """在前向传播期间从分页缓冲区提取逐请求 KV。
 
-        Handles multi-request batches: iterates over all prefill requests
-        (query_len > 1) and extracts each one's KV independently. Decode
-        requests (query_len == 1) are skipped. Extracted data is queued
-        in memory (_pending_saves) and flushed to disk asynchronously
-        by wait_for_save.
+        处理多请求批次：遍历所有预填充请求
+        （query_len > 1）并独立提取每个请求的 KV。
+        解码请求（query_len == 1）被跳过。
+        提取的数据在内存中排队（_pending_saves），
+        由 wait_for_save 异步刷新到磁盘。
 
-        Skipped entirely in cross-model mode — the full KV cache from model A
-        is useless to model B. Only the projected embedding matters.
+        在跨模型模式下完全跳过 — 模型 A 的完整 KV cache
+        对模型 B 是无用的。只有投影嵌入有意义。
         """
         if self._cross_model_only:
             return
@@ -449,7 +446,7 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
             else:
                 layer_meta = fwd_meta
 
-            # Only save during prefill batches
+            # 仅在预填充批次期间保存
             max_query_len = getattr(layer_meta, "max_query_len", 1)
             if max_query_len <= 1:
                 return
@@ -462,13 +459,13 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
 
             num_reqs = seq_lens.shape[0]
 
-            # Iterate over all requests, extract prefill ones
+            # 遍历所有请求，提取预填充的请求
             for req_idx in range(num_reqs):
                 num_tokens = int(seq_lens[req_idx].item())
                 if num_tokens <= 0:
                     continue
 
-                # Skip decode requests (query_len == 1) in mixed batches
+                # 在混合批次中跳过解码请求（query_len == 1）
                 if query_start_loc is not None and req_idx + 1 < query_start_loc.shape[0]:
                     query_len = int(query_start_loc[req_idx + 1].item()) - int(
                         query_start_loc[req_idx].item()
@@ -476,21 +473,20 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
                     if query_len <= 1:
                         continue
 
-                # Extract this request's KV
+                # 提取此请求的 KV
                 num_blocks_needed = (num_tokens + self._block_size - 1) // self._block_size
                 block_ids = block_table[req_idx, :num_blocks_needed].tolist()
                 slot_mapping = _compute_slot_mapping(block_ids, self._block_size, num_tokens)
-                # GPU→CPU copy (fast, ~1ms per layer for 7B)
+                # GPU→CPU 复制（快速，7B 模型每层约 1ms）
                 per_request_kv = _extract_request_kv(kv_tensor, slot_mapping)
 
-                # Derive store key. For the first request, try the module-level
-                # mapping. For subsequent requests in the batch, use a block-
-                # table-derived key (unique per request).
+                # 推导 store key。对于第一个请求，尝试模块级映射。
+                # 对于批次中的后续请求，使用块表派生的 key（每个请求唯一）。
                 if req_idx == 0:
                     request_id = self._extract_request_id(ctx)
                     store_key = _REQUEST_STORE_KEYS.get(request_id, request_id)
                 else:
-                    # Hash block_ids as a unique key for this request
+                    # 使用 block_ids 哈希作为此请求的唯一 key
                     store_key = compute_request_hash(block_ids)
 
                 with self._lock:
@@ -504,9 +500,9 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
             logger.log(lvl, "save_kv_layer error (#%d): %s", self._save_error_count, e)
 
     def wait_for_save(self) -> None:
-        """Flush all pending saves to the store in a background thread."""
-        # Join any still-running previous save thread to avoid two
-        # threads writing to the same store key concurrently.
+        """在后台线程中将所有待保存数据刷新到存储。"""
+        # 等待仍在运行的先前保存线程，以避免两个
+        # 线程同时写入相同的存储 key。
         prev = self._save_thread
         if prev is not None and prev.is_alive():
             prev.join(timeout=10.0)
@@ -515,9 +511,9 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
             pending = dict(self._pending_saves)
             self._pending_saves.clear()
 
-            # Also drain projected embeddings from the model plugin.
-            # Under the same lock for consistency, though in UniProcExecutor
-            # the model forward and wait_for_save are sequential.
+            # 同时排空来自模型插件的投影嵌入。
+            # 在同一锁下以保持一致性，尽管在 UniProcExecutor 中
+            # 模型前向和 wait_for_save 是顺序执行的。
             projected = dict(_PROJECTED_EMBEDDINGS)
             _PROJECTED_EMBEDDINGS.clear()
             if projected:
@@ -529,8 +525,8 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         if not pending and not projected:
             return
 
-        # Flush projected embeddings synchronously — they're tiny (~6KB,
-        # <1ms) and callers need them immediately after generate() returns.
+        # 同步刷新投影嵌入 — 它们很小（约 6KB，<1ms），
+        # 调用方在 generate() 返回后立即需要。
         for store_key, emb_tensor in projected.items():
             try:
                 self._store.save_projected(store_key, emb_tensor)
@@ -547,7 +543,7 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         if not pending:
             return
 
-        # KV layers are large (28 layers × MBs) — flush in background
+        # KV 层很大（28 层 × 数 MB）— 在后台刷新
         def _flush():
             for store_key, layers_data in pending.items():
                 num_tokens = layers_data.pop("num_tokens", 0)
@@ -567,35 +563,35 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
                 except Exception as e:
                     logger.warning("Failed to flush KV for %s: %s", store_key, e)
 
-        # Run in background thread to avoid blocking the model runner
+        # 在后台线程中运行以避免阻塞模型运行器
         t = threading.Thread(target=_flush, daemon=True)
         t.start()
-        # Store thread reference so request_finished can wait if needed
+        # 存储线程引用以便 request_finished 在需要时等待
         self._save_thread = t
 
     def request_finished(
         self, request: Any, block_ids: Optional[List[int]] = None, **kwargs,
     ) -> Tuple[bool, Optional[Dict[str, Any]]]:
-        """Called when a request finishes. Ensures pending saves complete.
+        """请求完成时调用。确保待保存数据完成。
 
-        On the consumer side (Agent B), also deletes the consumed store
-        entry. KV entries from latent thinking are single-use: produced
-        by Agent A, consumed by Agent B, then discarded. The TTL reaper
-        catches any entries missed by this explicit cleanup.
+        在消费端（智能体 B），还删除已消费的存储条目。
+        来自隐式思考的 KV 条目是一次性的：
+        由智能体 A 产生，被智能体 B 消费，然后丢弃。
+        TTL 清理器捕获被此显式清理遗漏的条目。
         """
-        # Trigger flush if there's pending data
+        # 如果有待保存数据则触发刷新
         self.wait_for_save()
-        # Wait for background save thread if one is running
+        # 如果有正在运行的后台保存线程则等待
         save_thread = getattr(self, "_save_thread", None)
         if save_thread is not None and save_thread.is_alive():
             save_thread.join(timeout=5.0)
-        # Clean up request_id → store_key mapping
+        # 清理 request_id → store_key 映射
         req_id = str(getattr(request, "request_id", ""))
         store_key = ""
         if req_id:
             store_key = _REQUEST_STORE_KEYS.pop(req_id, "")
-        # Delete consumed store entries (consumer side only).
-        # _consumed_keys is populated by start_load_kv when KV is injected.
+        # 删除已消费的存储条目（仅消费端）。
+        # _consumed_keys 在 KV 注入时由 start_load_kv 填充。
         consumed = getattr(self, "_consumed_keys", set())
         if store_key and store_key in consumed:
             self._store.delete(store_key)
@@ -603,18 +599,18 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
             logger.debug("Deleted consumed store entry: %s", store_key)
         return (True, None)
 
-    # ----- Load side (Agent B starts → KV injected from store) -----
+    # ----- 加载端（智能体 B 开始 → 从存储注入 KV）-----
 
     def start_load_kv(self, forward_context: Any = None, **kwargs) -> None:
-        """Inject stored KV into the paged buffer before forward pass.
+        """在前向传播之前将存储的 KV 注入分页缓冲区。
 
-        Uses pending load metadata (block_ids from scheduler) to compute
-        slot_mapping, then writes stored KV into the allocated blocks.
+        使用待加载元数据（来自调度器的 block_ids）计算
+        slot_mapping，然后将存储的 KV 写入分配的块。
         """
         if forward_context is None or self._kv_caches is None:
             return
 
-        # Read from module-level dict (set by scheduler instance)
+        # 从模块级字典读取（由调度器实例设置）
         pending = dict(_PENDING_LOADS)
         if not pending:
             return
@@ -650,17 +646,17 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
                             slot_mapping.shape[0],
                         )
 
-                    # Offset by num_computed_tokens: when prefix caching is
-                    # active, positions 0..K are already in the KV cache.
-                    # The scheduler allocated slots for positions K..K+matched.
-                    # We must inject stored_kv[K:K+matched], not [0:matched].
+                    # 按 num_computed_tokens 偏移：当缓存前缀
+                    # 激活时，位置 0..K 已在 KV cache 中。
+                    # 调度器为位置 K..K+matched 分配了 slot。
+                    # 我们必须注入 stored_kv[K:K+matched]，而不是 [0:matched]。
                     offset = meta.num_computed_tokens
                     num_slots = slot_mapping.shape[0]
                     end = offset + num_slots
                     if end > stored_kv.shape[1]:
                         end = stored_kv.shape[1]
                     stored_kv = stored_kv[:, offset:end, :]
-                    # Truncate slot_mapping if stored_kv has fewer tokens
+                    # 如果 stored_kv 的 token 少于 slot 数则截断 slot_mapping
                     if stored_kv.shape[1] < num_slots:
                         slot_mapping = slot_mapping[:stored_kv.shape[1]]
 
@@ -672,30 +668,30 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
                         "Loaded KV for %s: %d layers, %d tokens",
                         meta.store_key, layers_loaded, meta.num_external_tokens,
                     )
-                    # Track consumed keys for cleanup in request_finished
+                    # 在 request_finished 中跟踪已消费的 key 用于清理
                     if not hasattr(self, "_consumed_keys"):
                         self._consumed_keys: Set[str] = set()
                     self._consumed_keys.add(meta.store_key)
             except Exception as e:
                 logger.warning("start_load_kv failed for %s: %s", req_id, e)
 
-        # Clear processed loads from module-level dict
+        # 从模块级字典清除已处理的加载
         for req_id in pending:
             _PENDING_LOADS.pop(req_id, None)
 
     def wait_for_layer_load(self, layer_name: str, **kwargs) -> Optional[Any]:
-        """No-op — injection happens in start_load_kv."""
+        """空操作 — 注入在 start_load_kv 中完成。"""
         return None
 
-    # ----- Scheduler methods -----
+    # ----- 调度器方法 -----
 
     def get_num_new_matched_tokens(
         self, request: Any, num_computed_tokens: int, **kwargs,
     ) -> Tuple[int, bool]:
-        """Tell the scheduler how many tokens we can provide from the store.
+        """告诉调度器我们可以从存储提供多少 token。
 
-        If Agent A's KV is in the store for this prompt, return the token
-        count. The scheduler will allocate blocks and mark them as external.
+        如果智能体 A 的 KV 在存储中可用于此 prompt，
+        返回 token 数。调度器将分配块并将它们标记为外部的。
         """
         meta = THOUGHTRELAYReqMeta.from_request(request)
         seq_len = self._store.get_seq_len(meta.store_key)
@@ -705,12 +701,13 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
 
         matched = max(0, seq_len - num_computed_tokens)
 
-        # Cap at prompt_len - 1 to leave 1 token for the scheduler.
-        # This is the standard pattern for synchronous KV connectors:
-        # vLLM requires at least 1 new token per forward pass to produce
-        # logits for the first decode token. The ExampleConnector does the
-        # same (matches prompt_token_ids[:-1]). Even the async path applies
-        # this adjustment internally in _update_waiting_for_remote_kv.
+        # 限制为 prompt_len - 1，为调度器留出 1 个 token。
+        # 这是同步 KV 连接器的标准模式：
+        # vLLM 要求每次前向传播至少有 1 个新 token 来产生
+        # 第一个解码 token 的 logits。ExampleConnector 也
+        # 做同样的处理（匹配 prompt_token_ids[:-1]）。
+        # 即使异步路径在 _update_waiting_for_remote_kv 中
+        # 内部也应用了此调整。
         prompt_len = getattr(request, "num_tokens", None)
         if prompt_len is None:
             prompt_ids = getattr(request, "prompt_token_ids", None)
@@ -718,9 +715,9 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         if prompt_len > 0 and matched >= prompt_len - num_computed_tokens:
             matched = max(0, prompt_len - num_computed_tokens - 1)
 
-        # Cache num_computed_tokens so update_state_after_alloc can record
-        # it in THOUGHTRELAYReqMeta. start_load_kv needs this offset to inject
-        # stored KV at the correct positions when prefix caching is active.
+        # 缓存 num_computed_tokens 以便 update_state_after_alloc
+        # 记录在 THOUGHTRELAYReqMeta 中。start_load_kv 需要此偏移量
+        # 在缓存前缀激活时将存储的 KV 注入到正确位置。
         self._last_num_computed: Dict[str, int] = getattr(self, "_last_num_computed", {})
         self._last_num_computed[meta.request_id] = num_computed_tokens
 
@@ -729,17 +726,17 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
     def update_state_after_alloc(
         self, request: Any, blocks: Any, num_external_tokens: int,
     ) -> None:
-        """Record block allocation for pending load.
+        """记录待加载的块分配。
 
-        The scheduler allocated blocks for external tokens. We save the
-        block_ids so start_load_kv can inject KV into the right slots.
+        调度器为外部 token 分配了块。我们保存 block_ids
+        以便 start_load_kv 可以将 KV 注入到正确的 slot。
         """
         if num_external_tokens <= 0:
             return
 
         meta = THOUGHTRELAYReqMeta.from_request(request)
 
-        # FRAGILE(vllm): F1 -- single cache group
+        # FRAGILE(vllm): F1 -- 单缓存组
         try:
             if hasattr(blocks, "get_block_ids"):
                 block_list = list(blocks.get_block_ids()[0])
@@ -753,13 +750,13 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         meta.block_ids = block_list
         meta.num_external_tokens = num_external_tokens
 
-        # Retrieve num_computed_tokens cached by get_num_new_matched_tokens.
-        # start_load_kv uses this to offset into the stored KV so that
-        # prefix-cached positions are not duplicated.
+        # 获取由 get_num_new_matched_tokens 缓存的 num_computed_tokens。
+        # start_load_kv 使用此值偏移到存储的 KV，以便
+        # 缓存前缀位置不被重复。
         _last = getattr(self, "_last_num_computed", {})
         meta.num_computed_tokens = _last.pop(meta.request_id, 0)
 
-        # Use module-level dict (shared between scheduler and worker instances)
+        # 使用模块级字典（在调度器和 worker 实例之间共享）
         _PENDING_LOADS[meta.request_id] = meta
 
         logger.debug(
@@ -768,10 +765,11 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
         )
 
     def build_connector_meta(self, scheduler_output: Any) -> "KVConnectorMetadata":
-        """Build metadata to pass store keys from scheduler to worker.
+        """构建元数据以将存储 key 从调度器传递给 worker。
 
-        The scheduler has access to prompt_token_ids (for hashing).
-        The worker needs the store key for save_kv_layer. This bridges them.
+        调度器可以访问 prompt_token_ids（用于哈希）。
+        Worker 需要 store key 用于 save_kv_layer。
+        此方法桥接它们。
         """
         req_metas = []
         try:
@@ -779,9 +777,9 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
             if new_reqs:
                 for req in new_reqs:
                     meta = THOUGHTRELAYReqMeta.from_request(req)
-                    # Register request_id → store_key mapping for worker
+                    # 为 worker 注册 request_id → store_key 映射
                     _REQUEST_STORE_KEYS[meta.request_id] = meta.store_key
-                    # Check if we have KV for this request (load path)
+                    # 检查我们是否有此请求的 KV（加载路径）
                     if self._store.has_key(meta.store_key):
                         meta.num_external_tokens = self._store.get_seq_len(meta.store_key)
                     req_metas.append(meta)
@@ -790,13 +788,12 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
 
         return THOUGHTRELAYConnectorMetadata(requests=req_metas)
 
-    # ----- Registration and stats -----
+    # ----- 注册和统计 -----
 
     def register_kv_caches(self, kv_caches: Dict[str, Any]) -> None:
-        """Store reference to vLLM's GPU KV cache buffers.
+        """存储 vLLM GPU KV 缓存缓冲区的引用。
 
-        These are used in request_finished (extraction) and
-        start_load_kv (injection).
+        用于 request_finished（提取）和 start_load_kv（注入）。
         """
         self._kv_caches = kv_caches
         logger.debug(
@@ -814,7 +811,7 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
     def get_kv_connector_stats(self, **kwargs) -> Any:
         return None
 
-    # ----- Helpers -----
+    # ----- 辅助方法 -----
 
     def _extract_request_id(self, obj: Any) -> str:
         if hasattr(obj, "request_id"):
@@ -842,7 +839,7 @@ class THOUGHTRELAYKVConnectorV1Dynamic(KVConnectorBase_V1):
 
 
 # ---------------------------------------------------------------------------
-# Module-level helpers
+# 模块级辅助函数
 # ---------------------------------------------------------------------------
 
 def _parse_layer_index(layer_name: str) -> Optional[int]:
@@ -856,21 +853,21 @@ _MAX_LATENT_STEPS = 100
 
 
 def prepare_latent_prompt(token_ids: List[int], latent_steps: int = 20) -> List[int]:
-    """Pad prompt with N copies of the last token for extend-pattern latent thinking.
+    """用最后一个 token 的 N 个副本填充 prompt，用于 extend 模式的隐式思考。
 
-    The model plugin detects the padding and runs N latent steps at
-    positions L..L+N-1, creating a causal chain of enriched KV entries.
-    The placeholder KV is overwritten before being read (safe for any token).
+    模型插件检测到填充并在位置 L..L+N-1 运行 N 个隐式步骤，
+    创建一个因果链的丰富 KV 条目。
+    占位符 KV 在被读取之前被覆盖（对任何 token 都安全）。
 
-    Args:
-        token_ids: Original prompt token IDs.
-        latent_steps: Number of latent thinking steps (default: 20, max: 100).
+    参数:
+        token_ids: 原始 prompt token ID。
+        latent_steps: 隐式思考步数（默认: 20，最大: 100）。
 
-    Returns:
-        Padded token IDs: original + N copies of the last token.
+    返回:
+        填充后的 token ID：原始 + 最后一个 token 的 N 个副本。
 
-    Raises:
-        ValueError: If latent_steps exceeds the maximum.
+    异常:
+        ValueError: 如果 latent_steps 超过最大值。
     """
     if latent_steps > _MAX_LATENT_STEPS:
         raise ValueError(
@@ -888,28 +885,28 @@ def compute_request_hash(token_ids: List[int]) -> str:
 
 
 def make_sampling_params(store_key: str, **kwargs: Any) -> Any:
-    """Create vLLM SamplingParams with an explicit THOUGHTRELAY store key.
+    """创建带有显式 THOUGHTRELAY 存储 key 的 vLLM SamplingParams。
 
-    The store key lets Agent B retrieve Agent A's KV-cache or projected
-    embedding even when using a different prompt. Without this, the store
-    key is derived from the prompt token hash, requiring both agents to
-    use the same prompt.
+    存储 key 允许智能体 B 检索智能体 A 的 KV-cache 或
+    投影嵌入，即使使用不同的 prompt。没有此项，
+    存储 key 从 prompt token 哈希推导，要求两个智能体
+    使用相同的 prompt。
 
-    Args:
-        store_key: Shared key for the store (any string).
-        **kwargs: Forwarded to ``vllm.SamplingParams`` (e.g. max_tokens,
-            temperature).
+    参数:
+        store_key: 存储的共享 key（任意字符串）。
+        **kwargs: 传递给 ``vllm.SamplingParams`` 的参数
+            （例如 max_tokens、temperature）。
 
-    Returns:
-        ``vllm.SamplingParams`` with the store key in ``extra_args``.
+    返回:
+        在 ``extra_args`` 中包含存储 key 的 ``vllm.SamplingParams``。
 
-    Example::
+    示例::
 
-        # Agent A (researcher)
+        # 智能体 A（研究者）
         params_a = make_sampling_params("problem-42", max_tokens=1)
         engine_a.generate([researcher_prompt], params_a)
 
-        # Agent B (solver) — different prompt, same store key
+        # 智能体 B（求解器）— 不同 prompt，相同存储 key
         params_b = make_sampling_params("problem-42", max_tokens=256)
         engine_b.generate([solver_prompt], params_b)
     """
@@ -921,17 +918,17 @@ def make_sampling_params(store_key: str, **kwargs: Any) -> Any:
 
 
 def load_projected_embedding(store_dir: str, store_key: str) -> Optional[Any]:
-    """Load a projected embedding from the file store.
+    """从文件存储加载投影嵌入。
 
-    Helper for Agent B to retrieve the rosetta-projected embedding
-    that Agent A saved after its latent thinking steps.
+    智能体 B 的辅助函数，用于检索智能体 A 在
+    其隐式思考步骤后保存的 Rosetta Stone 投影嵌入。
 
-    Args:
-        store_dir: Path to the shared THOUGHTRELAY store directory.
-        store_key: The store key (typically from compute_request_hash).
+    参数:
+        store_dir: 共享 THOUGHTRELAY 存储目录的路径。
+        store_key: 存储 key（通常来自 compute_request_hash）。
 
-    Returns:
-        Projected embedding tensor [D_tgt], or None if not found.
+    返回:
+        投影嵌入张量 [D_tgt]，如果未找到则返回 None。
     """
     store = FileKVStore(store_dir)
     return store.load_projected(store_key)
@@ -945,25 +942,24 @@ def generate_with_rosetta(
     sampling_params: Any,
     model_id: Optional[str] = None,
 ) -> Any:
-    """Generate from a rosetta-projected embedding via vLLM.
+    """通过 vLLM 从 Rosetta Stone 投影嵌入生成。
 
-    Loads the projected embedding that Agent A saved, prepends it to
-    the prompt as a virtual context token, and generates via vLLM's
-    ``prompt_embeds`` pathway. Falls back to normal token-based
-    generation if no projected embedding is found or if the engine
-    does not support prompt embeddings.
+    加载智能体 A 保存的投影嵌入，将其作为虚拟上下文
+    token 前置到 prompt，并通过 vLLM 的 ``prompt_embeds``
+    路径生成。如果未找到投影嵌入或引擎不支持
+    prompt 嵌入，则回退到基于 token 的正常生成。
 
-    Args:
-        engine: vLLM ``LLM`` instance for Agent B (no special config needed).
-        prompt_token_ids: Agent B's prompt token IDs.
-        store_dir: Path to the shared THOUGHTRELAY store directory.
-        store_key: Store key from Agent A (from ``compute_request_hash``).
-        sampling_params: vLLM ``SamplingParams``.
-        model_id: Agent B's HuggingFace model ID. Auto-detected from
-            engine if not provided.
+    参数:
+        engine: 智能体 B 的 vLLM ``LLM`` 实例（无需特殊配置）。
+        prompt_token_ids: 智能体 B 的 prompt token ID。
+        store_dir: 共享 THOUGHTRELAY 存储目录的路径。
+        store_key: 来自智能体 A 的存储 key（来自 ``compute_request_hash``）。
+        sampling_params: vLLM ``SamplingParams``。
+        model_id: 智能体 B 的 HuggingFace 模型 ID。
+            如果未提供则从引擎自动检测。
 
-    Returns:
-        vLLM ``RequestOutput`` list (same as ``engine.generate``).
+    返回:
+        vLLM ``RequestOutput`` 列表（与 ``engine.generate`` 相同）。
     """
     import torch
     import vllm
@@ -971,13 +967,13 @@ def generate_with_rosetta(
     projected = load_projected_embedding(store_dir, store_key)
 
     if projected is None:
-        # No rosetta embedding — generate normally from tokens
+        # 无 Rosetta 嵌入 — 从 token 正常生成
         return engine.generate(
             [vllm.TokensPrompt(prompt_token_ids=list(prompt_token_ids))],
             sampling_params,
         )
 
-    # Check if engine supports prompt_embeds (enabled by default in vLLM 0.17+)
+    # 检查引擎是否支持 prompt_embeds（在 vLLM 0.17+ 中默认启用）
     _prompt_embeds_ok = True
     try:
         _prompt_embeds_ok = getattr(
@@ -998,7 +994,7 @@ def generate_with_rosetta(
             sampling_params,
         )
 
-    # Auto-detect model ID from the engine
+    # 从引擎自动检测模型 ID
     if model_id is None:
         try:
             model_id = engine.llm_engine.model_config.model
@@ -1008,20 +1004,20 @@ def generate_with_rosetta(
                 "Pass model_id explicitly."
             )
 
-    # Load target embed weights (cached after first call)
+    # 加载目标嵌入权重（首次调用后缓存）
     from .vllm_model_plugin import _load_target_model_weights
     embed_weight, _, _ = _load_target_model_weights(model_id)
 
-    # Convert token IDs → embeddings
+    # 将 token ID 转换为嵌入
     prompt_embeds = embed_weight[prompt_token_ids]  # [seq_len, D]
 
-    # Prepend projected embedding as a virtual context token
+    # 将投影嵌入前置为虚拟上下文 token
     proj = projected.to(torch.float32)
     if proj.dim() == 1:
         proj = proj.unsqueeze(0)  # [1, D]
     combined = torch.cat([proj, prompt_embeds.to(torch.float32)], dim=0)
 
-    # Cast to engine's dtype (bfloat16 for most modern models)
+    # 转换为引擎的数据类型（大多数现代模型为 bfloat16）
     try:
         engine_dtype = engine.llm_engine.model_config.dtype
     except AttributeError:

@@ -1,4 +1,4 @@
-"""Direct single-agent baseline: one agent solves the problem without a chain."""
+"""直接单 Agent 基线: 一个 Agent 无链式调用地解决问题。"""
 
 import time
 from typing import Any, Dict, List
@@ -29,7 +29,7 @@ def run_direct_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Solve a single GSM8K problem with one agent (no chain)."""
+    """使用单个 Agent 解决单个 GSM8K 问题（无链式调用）。"""
     if device == "cuda":
         torch.cuda.reset_peak_memory_stats()
         mem_before = torch.cuda.max_memory_allocated()
@@ -54,13 +54,13 @@ def run_direct_pipeline(
 
     wall_time = time.perf_counter() - t0
 
-    # Count output tokens
+    # 统计输出 token
     output_encoded = tokenizer(text, add_special_tokens=False)
     output_tokens = len(output_encoded["input_ids"])
     total_tokens = prompt_tokens + output_tokens
     tokens_per_sec = total_tokens / wall_time if wall_time > 0 else 0
 
-    # Peak GPU memory
+    # 峰值 GPU 显存
     peak_memory_mb = None
     if device == "cuda":
         peak_memory_mb = (torch.cuda.max_memory_allocated() - mem_before) / (1024 * 1024)
@@ -103,7 +103,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on a list of GSM8K samples."""
+    """在 GSM8K 样本列表上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

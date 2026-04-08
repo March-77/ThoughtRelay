@@ -1,13 +1,13 @@
-"""Validate cross-model projection quality at session start.
+"""在会话开始时验证跨模型 projection 质量。
 
-Two-tier validation:
-1. Cosine similarity (fast gate, ~1ms): project source hidden states, compare
-   to target embeddings. If cos_sim < threshold, skip perplexity and return JSON.
-2. Pseudo-perplexity (~30ms): feed projected embeddings as inputs_embeds into
-   target model, compute cross-entropy against known next tokens. Only available
-   when both models share the same tokenizer.
+两级验证：
+1. 余弦相似度（快速门控，~1ms）：projection 源隐状态，
+   与目标嵌入比较。若 cos_sim < 阈值，跳过困惑度并返回 JSON。
+2. 伪困惑度（~30ms）：将 projection 后的嵌入作为 inputs_embeds
+   输入目标模型，计算与已知下一个 token 的交叉熵。
+   仅在两个模型共享相同 tokenizer 时可用。
 
-Returns a recommended CommunicationMode (LATENT / JSON).
+返回推荐的 CommunicationMode（LATENT / JSON）。
 """
 
 from dataclasses import dataclass
@@ -17,7 +17,7 @@ from .._torch_compat import require_torch as _require_torch
 from ..types import CommunicationMode, ProjectionMethod
 from .calibrate import THOUGHTRELAYMap, _have_shared_vocab
 
-# Five test sentences — one from each category in DEFAULT_ANCHORS.
+# 五个测试句子 — 分别来自 DEFAULT_ANCHORS 中的五个类别
 VALIDATION_TEXTS: List[str] = [
     "The quick brown fox jumps over the lazy dog.",
     "Explain the difference between a stack and a queue in computer science.",
@@ -29,21 +29,21 @@ VALIDATION_TEXTS: List[str] = [
 
 @dataclass
 class ValidationConfig:
-    """Thresholds for projection quality validation."""
+    """projection 质量验证的阈值。"""
 
-    cosine_sim_threshold: float = 0.5  # Below → instant JSON (skip perplexity)
-    perplexity_json: float = 100.0     # Above → JSON, at or below → LATENT
+    cosine_sim_threshold: float = 0.5  # 低于此值 → 立即使用 JSON（跳过困惑度）
+    perplexity_json: float = 100.0     # 高于此值 → JSON，等于或低于 → LATENT
     num_test_texts: int = 5
 
 
 @dataclass
 class ValidationResult:
-    """Result of projection quality validation."""
+    """projection 质量验证的结果。"""
 
-    cosine_similarity: float                   # Mean cos sim across test vectors
-    perplexity: Optional[float]                # None if shared tokenizer not available
+    cosine_similarity: float                   # 测试向量上的平均余弦相似度
+    perplexity: Optional[float]                # 若共享 tokenizer 不可用则为 None
     recommended_mode: CommunicationMode
-    detail: str                                # Human-readable explanation
+    detail: str                                # 人类可读的解释
 
 
 def _extract_per_token_hidden_states(
@@ -52,9 +52,9 @@ def _extract_per_token_hidden_states(
     texts: List[str],
     device: str,
 ) -> Any:
-    """Run texts through model and collect per-token last-layer hidden states.
+    """将文本输入模型并收集每个 token 的最后一层隐状态。
 
-    Returns a list of tensors, each of shape [seq_len, hidden_dim].
+    返回张量列表，每个形状为 [seq_len, hidden_dim]。
     """
     torch = _require_torch()
 
@@ -78,7 +78,7 @@ def _extract_per_token_hidden_states(
                 return_dict=True,
             )
 
-        # Last hidden layer, all tokens: [seq_len, hidden_dim]
+        # 最后一层隐状态，所有 token：[seq_len, hidden_dim]
         hidden = outputs.hidden_states[-1][0].to(torch.float32)
         all_hidden.append((hidden, input_ids[0]))
 
@@ -91,23 +91,23 @@ def _compute_cosine_similarity(
     token_ids: Any,
     is_next_token: bool = False,
 ) -> float:
-    """Compute mean cosine similarity between projected vectors and target embeddings.
+    """计算 projection 向量与目标嵌入之间的平均余弦相似度。
 
-    Args:
-        projected: Projected hidden states [seq_len, D_tgt].
-        target_embeds: Target input embedding weight matrix [vocab_size, D_tgt].
-        token_ids: Token IDs [seq_len].
-        is_next_token: If True, projected[i] predicts token_ids[i+1] (vocab-mediated).
-            If False, projected[i] corresponds to token_ids[i] (learned maps).
+    参数:
+        projected: projection 后的隐状态 [seq_len, D_tgt]。
+        target_embeds: 目标输入嵌入权重矩阵 [vocab_size, D_tgt]。
+        token_ids: token ID [seq_len]。
+        is_next_token: 若为 True，projected[i] 预测 token_ids[i+1]（vocab-mediated）。
+            若为 False，projected[i] 对应 token_ids[i]（学习到的映射）。
 
-    Returns:
-        Mean cosine similarity across compared positions.
+    返回:
+        所有比较位置上的平均余弦相似度。
     """
     torch = _require_torch()
 
     if is_next_token:
-        # Vocab-mediated: hidden[i] → lm_head → softmax → next-token embedding.
-        # Compare projected[i] to target_embed[token_ids[i+1]].
+        # Vocab-mediated：hidden[i] → lm_head → softmax → 下一个 token 嵌入。
+        # 比较 projected[i] 与 target_embed[token_ids[i+1]]。
         if projected.shape[0] < 2:
             return 0.0
         proj = projected[:-1]           # [seq_len-1, D_tgt]
@@ -115,13 +115,13 @@ def _compute_cosine_similarity(
             dtype=torch.float32, device=proj.device
         )
     else:
-        # Learned maps: projected[i] maps to same-position embedding.
+        # 学习到的映射：projected[i] 映射到同位置嵌入。
         proj = projected
         target_vecs = target_embeds[token_ids].to(
             dtype=torch.float32, device=proj.device
         )
 
-    # Normalize and compute cosine similarity
+    # 归一化并计算余弦相似度
     proj_norm = proj / proj.norm(dim=-1, keepdim=True).clamp_min(1e-8)
     tgt_norm = target_vecs / target_vecs.norm(dim=-1, keepdim=True).clamp_min(1e-8)
 
@@ -135,22 +135,22 @@ def _compute_pseudo_perplexity(
     token_ids: Any,
     device: str,
 ) -> float:
-    """Measure if the target model can function after receiving a projected embedding.
+    """衡量目标模型在接收到 projection 后的嵌入后是否能正常工作。
 
-    Mirrors how the pipeline uses projections: inject ONE projected embedding
-    (the source model's last-token hidden state) to prime the target model's
-    context, then feed the actual text tokens and measure prediction quality.
+    模拟管道使用 projection 的方式：注入一个 projection 后的嵌入
+    （源模型最后一个 token 的隐状态）来引导目标模型的上下文，
+    然后输入实际文本 token 并测量预测质量。
 
-    Perplexity = exp(mean cross-entropy) on the text portion only.
+    困惑度 = exp(文本部分上的平均交叉熵)。
 
-    Args:
-        model: Target model.
-        projected_last_hidden: Projected last-token hidden state [D_tgt].
-        token_ids: Token IDs [seq_len] from the shared tokenizer.
-        device: Computation device.
+    参数:
+        model: 目标模型。
+        projected_last_hidden: projection 后的最后一个 token 隐状态 [D_tgt]。
+        token_ids: 来自共享 tokenizer 的 token ID [seq_len]。
+        device: 计算设备。
 
-    Returns:
-        Pseudo-perplexity score.
+    返回:
+        伪困惑度分数。
     """
     torch = _require_torch()
 
@@ -159,11 +159,11 @@ def _compute_pseudo_perplexity(
 
     model_dtype = next(model.parameters()).dtype
 
-    # Get target model's own embeddings for the text tokens
+    # 获取目标模型自身的文本 token 嵌入
     tgt_input_embeds = model.get_input_embeddings()
     text_embeds = tgt_input_embeds(token_ids.to(device))  # [seq_len, D_tgt]
 
-    # Prepend the single projected embedding as a context token:
+    # 在前面添加单个 projection 后的嵌入作为上下文 token：
     # [projected_embed, text_embed[0], text_embed[1], ..., text_embed[N-1]]
     proj_embed = projected_last_hidden.unsqueeze(0).to(
         device=device, dtype=model_dtype,
@@ -180,12 +180,12 @@ def _compute_pseudo_perplexity(
     # logits: [1, 1+seq_len, vocab_size]
     logits = outputs.logits[0].to(torch.float32)  # [1+seq_len, vocab_size]
 
-    # Score only the text portion: logits[i] predicts the token after position i.
-    # Position 0 = projected embed → logits[0] predicts token_ids[0]
-    # Position 1 = text_embed[0]   → logits[1] predicts token_ids[1]
+    # 仅对文本部分评分：logits[i] 预测位置 i 之后的 token。
+    # 位置 0 = projection 嵌入 → logits[0] 预测 token_ids[0]
+    # 位置 1 = text_embed[0]   → logits[1] 预测 token_ids[1]
     # ...
-    # Position N = text_embed[N-1] → logits[N] predicts token_ids[N] (doesn't exist)
-    # So: score logits[0..N-1] against token_ids[0..N-1]
+    # 位置 N = text_embed[N-1] → logits[N] 预测 token_ids[N]（不存在）
+    # 因此：用 logits[0..N-1] 对比 token_ids[0..N-1] 进行评分
     score_logits = logits[:token_ids.shape[0]]        # [seq_len, vocab_size]
     score_labels = token_ids.to(device)               # [seq_len]
 
@@ -200,12 +200,13 @@ def _apply_projection(
     thoughtrelay_map: THOUGHTRELAYMap,
     source_model: Any,
 ) -> Any:
-    """Apply the THOUGHTRELAY map projection to hidden states.
+    """将 THOUGHTRELAY 映射 projection 应用到隐状态。
 
-    Uses the same code path as runtime: vocabulary_mediated_projection for
-    vocab-mediated maps, apply_cross_model_projection for learned maps.
+    使用与运行时相同的代码路径：vocab-mediated 映射使用
+    vocabulary_mediated_projection，学习到的映射使用
+    apply_cross_model_projection。
 
-    Returns a torch tensor (converts numpy result from projection functions).
+    返回 torch 张量（将 projection 函数的 numpy 结果转换）。
     """
     torch = _require_torch()
 
@@ -238,7 +239,7 @@ def _apply_projection(
             hidden_states, thoughtrelay_map.w_map, thoughtrelay_map.target_norm, thoughtrelay_map.bias
         )
 
-    # Projection functions return numpy — convert to torch for validation
+    # Projection 函数返回 numpy — 转换为 torch 用于验证
     if not isinstance(result, torch.Tensor):
         device = str(next(source_model.parameters()).device)
         result = torch.from_numpy(result).to(device=device, dtype=torch.float32)
@@ -254,23 +255,23 @@ def validate_projection(
     config: Optional[ValidationConfig] = None,
     device: Optional[str] = None,
 ) -> ValidationResult:
-    """Validate cross-model projection quality.
+    """验证跨模型 projection 质量。
 
-    Runs test sentences through the source model, projects hidden states
-    via the THOUGHTRELAY map, and measures quality against the target model.
+    将测试句子输入源模型，通过 THOUGHTRELAY 映射 projection 隐状态，
+    并测量与目标模型的质量指标。
 
-    Args:
-        source_model: Source HuggingFace model.
-        target_model: Target HuggingFace model.
-        thoughtrelay_map: THOUGHTRELAYMap (vocab_mediated or vocab_overlap).
-        source_tokenizer: Source model's tokenizer.
-        target_tokenizer: Target model's tokenizer.
-        config: Validation thresholds. Defaults to ValidationConfig().
-        device: Computation device. Defaults to source model's device.
+    参数:
+        source_model: 源 HuggingFace 模型。
+        target_model: 目标 HuggingFace 模型。
+        thoughtrelay_map: THOUGHTRELAYMap（vocab_mediated 或 vocab_overlap）。
+        source_tokenizer: 源模型的 tokenizer。
+        target_tokenizer: 目标模型的 tokenizer。
+        config: 验证阈值。默认为 ValidationConfig()。
+        device: 计算设备。默认使用源模型的设备。
 
-    Returns:
-        ValidationResult with cosine_similarity, perplexity, recommended_mode,
-        and a human-readable detail string.
+    返回:
+        包含 cosine_similarity、perplexity、recommended_mode
+        和人类可读 detail 字符串的 ValidationResult。
     """
     torch = _require_torch()
 
@@ -281,21 +282,21 @@ def validate_projection(
 
     texts = VALIDATION_TEXTS[: config.num_test_texts]
 
-    # Get target input embedding weights for cosine similarity comparison
+    # 获取目标输入嵌入权重用于余弦相似度比较
     tgt_input_embeds = target_model.get_input_embeddings()
     tgt_embed_weight = tgt_input_embeds.weight.detach().to(torch.float32)
 
-    # Extract per-token hidden states from source model
+    # 从源模型提取每个 token 的隐状态
     source_data = _extract_per_token_hidden_states(
         source_model, source_tokenizer, texts, device,
     )
 
-    # Vocab-mediated projection goes through lm_head → softmax, which predicts
-    # the next token. Cosine similarity must compare projected[i] to the
-    # embedding of token_ids[i+1], not token_ids[i].
+    # Vocab-mediated projection 通过 lm_head → softmax，预测
+    # 下一个 token。余弦相似度必须比较 projected[i] 与
+    # token_ids[i+1] 的嵌入，而非 token_ids[i]。
     is_next_token = thoughtrelay_map.method in (ProjectionMethod.VOCAB_MEDIATED, ProjectionMethod.VOCAB_OVERLAP)
 
-    # Project and compute cosine similarity
+    # Projection 并计算余弦相似度
     all_cos_sims = []
     projected_list = []
     token_ids_list = []
@@ -312,7 +313,7 @@ def validate_projection(
 
     mean_cos_sim = sum(all_cos_sims) / len(all_cos_sims)
 
-    # Fast gate: low cosine similarity → instant JSON
+    # 快速门控：低余弦相似度 → 立即使用 JSON
     if mean_cos_sim < config.cosine_sim_threshold:
         return ValidationResult(
             cosine_similarity=mean_cos_sim,
@@ -324,10 +325,10 @@ def validate_projection(
             ),
         )
 
-    # Pseudo-perplexity (only if shared tokenizer)
+    # 伪困惑度（仅在共享 tokenizer 时可用）
     shared_vocab = _have_shared_vocab(source_tokenizer, target_tokenizer)
     if not shared_vocab:
-        # Can't compute perplexity without shared tokenizer — use cos sim only
+        # 没有共享 tokenizer 无法计算困惑度 — 仅使用余弦相似度
         if mean_cos_sim > 0.8:
             mode = CommunicationMode.LATENT
             detail = (
@@ -347,12 +348,12 @@ def validate_projection(
             detail=detail,
         )
 
-    # Compute pseudo-perplexity across all test sentences.
-    # Use the last-token projected hidden state (matching how the pipeline
-    # injects a single embedding to prime the target model's KV-cache).
+    # 计算所有测试句子的伪困惑度。
+    # 使用最后一个 token 的 projection 隐状态（与管道注入
+    # 单个嵌入来引导目标模型 KV-cache 的方式一致）。
     all_ppl = []
     for projected, token_ids in zip(projected_list, token_ids_list):
-        last_projected = projected[-1]  # [D_tgt] — last token's projection
+        last_projected = projected[-1]  # [D_tgt] — 最后一个 token 的 projection
         ppl = _compute_pseudo_perplexity(
             target_model, last_projected, token_ids, device,
         )
@@ -360,7 +361,7 @@ def validate_projection(
 
     mean_ppl = sum(all_ppl) / len(all_ppl)
 
-    # Threshold decision
+    # 阈值决策
     if mean_ppl > config.perplexity_json:
         mode = CommunicationMode.JSON
         detail = (

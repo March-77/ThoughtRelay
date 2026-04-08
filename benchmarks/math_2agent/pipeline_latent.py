@@ -1,4 +1,4 @@
-"""Latent-mode pipeline: 2-agent chain with KV-cache transfer via THOUGHTRELAY codec.
+"""Latent 模式管道: 通过 THOUGHTRELAY 编解码器传输 KV-cache 的 2-Agent 链。
 
 Researcher generates latent steps -> THOUGHTRELAY roundtrip -> Solver generates answer.
 Single KV-cache hop.

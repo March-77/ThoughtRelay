@@ -1,4 +1,4 @@
-"""Agent definitions and prompt builders for Compiler (Plan-Execute) benchmark.
+"""Compiler (Plan-Execute) 基准测试的 Agent 定义和 prompt 构建器。
 
 Topology:
     Planner --> Executor --> Verifier --> Answer
@@ -15,7 +15,7 @@ from typing import Dict, List
 
 @dataclass
 class Agent:
-    """A single agent in the pipeline."""
+    """管道中的单个 Agent。"""
     name: str
     role: str
 
@@ -38,9 +38,9 @@ DIRECT_SOLVE_PROMPT = (
 
 
 def build_latent_prompt(role: str, problem: str) -> List[Dict[str, str]]:
-    """Build chat messages for latent mode agents.
+    """构建 latent 模式 Agent 的聊天消息。
 
-    In latent mode, prior context is carried via KV-cache — the prompt only
+    在 latent 模式下，前序上下文通过 KV-cache — the prompt only
     contains the agent's role instruction and the problem.
     """
     if role == "planner":
@@ -80,9 +80,9 @@ def build_latent_prompt(role: str, problem: str) -> List[Dict[str, str]]:
 def build_text_prompt(
     role: str, problem: str, context: str = ""
 ) -> List[Dict[str, str]]:
-    """Build chat messages for text mode agents.
+    """构建 text 模式 Agent 的聊天消息。
 
-    In text mode, prior agents' text output is included in the prompt.
+    在 text 模式下，前序 Agent' text output is included in the prompt.
     """
     if role == "planner":
         user_content = (

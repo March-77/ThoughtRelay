@@ -1,4 +1,4 @@
-"""MATH-500 answer extraction and accuracy evaluation."""
+"""MATH-500 答案提取和准确率评估。"""
 
 import re
 from typing import Dict, List, Optional
@@ -9,7 +9,7 @@ def extract_boxed_answer(text: str) -> Optional[str]:
 
     Handles cases like \boxed{\frac{3}{4}}, \boxed{2^{10}}, etc.
     """
-    # Find all \boxed{ positions and match braces
+    # 查找所有 \boxed{ 的位置并匹配大括号
     pattern = r"\\boxed\{"
     matches = []
     for m in re.finditer(pattern, text):
@@ -44,7 +44,7 @@ def normalize_math_answer(ans: Optional[str]) -> Optional[str]:
     text_match = re.search(r"\\text\{([^}]*)\}", ans)
     if text_match:
         ans = text_match.group(1).strip()
-    # Remove LaTeX spacing and sizing commands
+    # 去除 LaTeX 间距和大小命令
     for cmd in [r"\,", r"\;", r"\:", r"\!", r"\ ", r"\quad", r"\qquad",
                 r"\left", r"\right", r"\big", r"\Big", r"\bigg", r"\Bigg"]:
         ans = ans.replace(cmd, "")
@@ -54,7 +54,7 @@ def normalize_math_answer(ans: Optional[str]) -> Optional[str]:
     # Remove trailing period
     if ans.endswith("."):
         ans = ans[:-1]
-    # Remove all whitespace (math notation is whitespace-insensitive)
+    # 去除所有空白（数学符号不区分空白）
     ans = re.sub(r"\s+", "", ans)
     return ans
 
@@ -72,7 +72,7 @@ def extract_answer(text: str) -> Optional[str]:
     if boxed is not None:
         return boxed
 
-    # 2. "the answer is ..."
+    # 2. "the answer is ..." 模式 模式
     answer_match = re.findall(
         r"(?:the\s+)?(?:final\s+)?answer\s+is\s*:?\s*(.+?)(?:\.|$)",
         text, re.IGNORECASE,
@@ -84,7 +84,7 @@ def extract_answer(text: str) -> Optional[str]:
 
 
 def check_correct(prediction: Optional[str], gold: Optional[str]) -> bool:
-    """Check if prediction matches gold answer."""
+    """检查预测值是否匹配标准答案。"""
     pred = normalize_math_answer(prediction)
     gold_norm = normalize_math_answer(gold)
     if pred is None or gold_norm is None:

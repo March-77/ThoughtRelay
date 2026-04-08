@@ -17,7 +17,7 @@ from typing import Dict, List
 
 @dataclass
 class Agent:
-    """A single agent in the pipeline."""
+    """管道中的单个 Agent。"""
     name: str
     role: str
 
@@ -42,9 +42,9 @@ DIRECT_SOLVE_PROMPT = (
 
 
 def build_latent_prompt(role: str, question: str) -> List[Dict[str, str]]:
-    """Build chat messages for latent mode agents.
+    """构建 latent 模式 Agent 的聊天消息。
 
-    In latent mode, prior context is carried via KV-cache.
+    在 latent 模式下，前序上下文通过 KV-cache.
     """
     if role == "algebraist":
         user_prompt = (
@@ -85,9 +85,9 @@ def build_latent_prompt(role: str, question: str) -> List[Dict[str, str]]:
 def build_text_prompt(
     role: str, question: str, context: str = ""
 ) -> List[Dict[str, str]]:
-    """Build chat messages for text mode agents.
+    """构建 text 模式 Agent 的聊天消息。
 
-    In text mode, specialist outputs are included in the Aggregator's prompt.
+    在 text 模式下， specialist outputs are included in the Aggregator's prompt.
     """
     if role == "algebraist":
         user_content = (

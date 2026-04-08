@@ -2,13 +2,13 @@
 """GSM8K benchmark: 4-agent chain comparing latent (THOUGHTRELAY) vs text mode.
 
 Usage:
-    # Run all modes (direct baseline + text chain + latent chain)
+    # 运行所有模式 (direct baseline + text chain + latent chain)
     python benchmarks/gsm8k/run_gsm8k.py --mode all --max_samples 10 --verbose
 
-    # Direct single-agent baseline only (to check model capability)
+    # 仅直接单 Agent 基线 (to check model capability)
     python benchmarks/gsm8k/run_gsm8k.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/gsm8k/run_gsm8k.py --mode both --verbose
 """
 
@@ -20,11 +20,11 @@ import sys
 import time
 from typing import Optional
 
-# Fix Windows console encoding for model output containing Unicode
+# 修复 Windows 控制台编码以支持包含 Unicode 的模型输出
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -135,7 +135,7 @@ def auto_device(device: Optional[str]) -> str:
 
 
 def load_dataset(max_samples: int) -> list:
-    """Load GSM8K test split from HuggingFace datasets."""
+    """从 HuggingFace datasets 加载 GSM8K 测试集。"""
     from datasets import load_dataset as hf_load_dataset
 
     print(f"Loading GSM8K test split (first {max_samples} samples)...")
@@ -153,7 +153,7 @@ def load_dataset(max_samples: int) -> list:
 
 
 def load_model(model_name: str, device: str):
-    """Load model and tokenizer, return (model, tokenizer, connector, identity)."""
+    """加载模型和 tokenizer，返回 (model, tokenizer, connector, identity)。"""
     from transformers import AutoModelForCausalLM, AutoTokenizer
 
     from thoughtrelay.connectors.huggingface import HuggingFaceConnector
@@ -184,7 +184,7 @@ def load_model(model_name: str, device: str):
 
 
 def run_benchmark(config: dict) -> dict:
-    """Run GSM8K 4-agent benchmark. Returns results dict."""
+    """运行 GSM8K 4-Agent 基准测试。返回结果字典。"""
     seed = config.get("seed", 42)
     set_seed(seed)
 
@@ -215,16 +215,16 @@ def run_benchmark(config: dict) -> dict:
     print(f"Pipelines: direct={run_direct}, text={run_text}, latent={run_latent}")
     print()
 
-    # Load dataset
+    # 加载数据集
     dataset = load_dataset(max_samples)
 
-    # Load model
+    # 加载模型
     model, tokenizer, connector, identity = load_model(model_name, device)
 
     direct_results = None
     latent_results = None
     text_results = None
-    # Run direct baseline
+    # 运行直接基线
     if run_direct:
         from benchmarks.gsm8k.pipeline_direct import run_direct_benchmark
 
@@ -243,7 +243,7 @@ def run_benchmark(config: dict) -> dict:
             top_p=top_p,
             verbose=verbose,
         )
-    # Run latent pipeline
+    # 运行 latent 管道
     if run_latent:
         from benchmarks.gsm8k.pipeline_latent import run_latent_benchmark
 
@@ -267,7 +267,7 @@ def run_benchmark(config: dict) -> dict:
             kv_mode=kv_mode,
             verbose=verbose,
         )
-    # Run text pipeline
+    # 运行 text 管道
     if run_text:
         from benchmarks.gsm8k.pipeline_text import run_text_benchmark
 
@@ -287,11 +287,11 @@ def run_benchmark(config: dict) -> dict:
             verbose=verbose,
         )
 
-    # Print comprehensive summary
+    # 打印综合摘要
     from benchmarks.gsm8k.evaluate import compute_accuracy, print_summary
     from benchmarks.shared.evaluate_common import compute_agreement
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -308,14 +308,14 @@ def run_benchmark(config: dict) -> dict:
         agreement=agreement_data,
     )
 
-    # Save results
+    # 保存结果
     if output_dir is None:
         script_dir = os.path.dirname(os.path.abspath(__file__))
         output_dir = os.path.join(os.path.dirname(script_dir), "results")
 
     os.makedirs(output_dir, exist_ok=True)
 
-    # Timestamped filename so runs don't overwrite each other
+    # 带时间戳的文件名，防止运行覆盖't overwrite each other
     from datetime import datetime
     model_short = model_name.split("/")[-1].lower()
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")

@@ -1,4 +1,4 @@
-"""Modal sanity: 2 GPUs, same-model KV transfer via connector.
+"""Modal 健全性测试: 2 GPUs, same-model KV transfer via connector.
 
 Agent A (Qwen 7B, GPU share) thinks with latent steps, saves enriched KV.
 Agent B (Qwen 7B, GPU share) loads enriched KV via connector, generates.

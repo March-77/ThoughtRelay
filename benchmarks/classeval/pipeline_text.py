@@ -1,4 +1,4 @@
-"""Text-mode pipeline: incremental class generation with text context accumulation.
+"""Text 模式管道: 文本上下文累积的增量类生成。
 
 For each method in dependency order:
 1. Build prompt with class skeleton + all prior generated methods (as text)
@@ -61,7 +61,7 @@ def run_text_pipeline(
             method_name = method_info["method_name"]
             agent_t0 = time.perf_counter()
 
-            # Build prompt with text context from all prior methods
+            # 使用所有先前方法的文本上下文构建提示词
             messages = build_text_prompt(
                 skeleton, class_description, method_info,
                 prior_methods_text, import_statement,
@@ -73,7 +73,7 @@ def run_text_pipeline(
             p_tokens = int(input_ids.shape[-1])
             total_prompt_tokens += p_tokens
 
-            # Count context tokens (prior methods text re-processed)
+            # 计算上下文 token（先前方法的文本被重新处理）
             if prior_methods_text.strip():
                 ctx_encoded = tokenizer(
                     prior_methods_text, add_special_tokens=False,
@@ -83,7 +83,7 @@ def run_text_pipeline(
             else:
                 context_token_count = 0
 
-            # Generate the method
+            # 生成方法
             method_text, _ = generate_text(
                 model, tokenizer, input_ids, attention_mask, device,
                 max_new_tokens=max_new_tokens,
@@ -96,11 +96,11 @@ def run_text_pipeline(
             total_output_tokens += output_tokens
             agent_time_ms = (time.perf_counter() - agent_t0) * 1000
 
-            # Extract the method code
+            # 提取方法代码
             method_code = extract_method_code(method_text, method_name)
             generated_methods[method_name] = method_code
 
-            # Accumulate text context for subsequent methods
+            # 为后续方法累积文本上下文
             if prior_methods_text:
                 prior_methods_text += "\n\n" + method_code
             else:
@@ -200,7 +200,7 @@ def run_text_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run text-mode pipeline on a list of ClassEval samples."""
+    """在 ClassEval 样本列表上运行 text 模式管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

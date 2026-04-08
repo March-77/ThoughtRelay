@@ -27,7 +27,7 @@ def run_text_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Run text-mode pipeline on a single HotpotQA problem."""
+    """在单个 HotpotQA 问题上运行 text 模式管道。"""
     agents = AGENTS_2 if num_agents == 2 else AGENTS_3
     paragraphs_text = format_paragraphs(paragraphs)
 
@@ -42,7 +42,7 @@ def run_text_pipeline(
         for agent in agents:
             agent_t0 = time.perf_counter()
 
-            # Count context tokens being re-processed
+            # 计算被重新处理的上下文 token
             if context:
                 context_encoded = tokenizer(context, add_special_tokens=False)
                 context_token_count = len(context_encoded["input_ids"])

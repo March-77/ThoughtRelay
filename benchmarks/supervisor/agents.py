@@ -1,4 +1,4 @@
-"""Agent definitions and prompt builders for Supervisor (Router) benchmark.
+"""Supervisor (Router) 基准测试的 Agent 定义和 prompt 构建器。
 
 Topology:
     Router --> select 1 of 4 Specialists --> Answer
@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 
 @dataclass
 class Agent:
-    """A single agent in the pipeline."""
+    """管道中的单个 Agent。"""
     name: str
     role: str
     subject: str = ""

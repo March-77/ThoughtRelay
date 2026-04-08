@@ -1,17 +1,17 @@
-#!/usr/bin/env python3
+                                                                                                                                                                                                                                                                                                                                    #!/usr/bin/env python3
 """Fan-out aggregation benchmark: parallel specialists + aggregator.
 
 Tests non-sequential topology (fan-out/fan-in) on GSM8K. Two specialists
 approach each problem differently, and an aggregator combines results.
 
 Usage:
-    # Run all modes
+    # 运行所有模式
     python benchmarks/fanout/run_fanout.py --mode all --max_samples 10 --verbose
 
     # Direct baseline only
     python benchmarks/fanout/run_fanout.py --mode direct --verbose
 
-    # Latent vs text comparison
+    # Latent 与 text 比较
     python benchmarks/fanout/run_fanout.py --mode both --verbose
 """
 
@@ -19,11 +19,11 @@ import argparse
 import os
 import sys
 
-# Fix Windows console encoding
+# 修复 Windows 控制台编码
 if sys.stdout.encoding and sys.stdout.encoding.lower() != "utf-8":
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
-# Ensure thoughtrelay-python root is on sys.path when run as a script
+# 作为脚本运行时确保 thoughtrelay-python 根目录在 sys.path 上
 _SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(_SCRIPT_DIR))
 if _PROJECT_ROOT not in sys.path:
@@ -62,7 +62,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def load_dataset(max_samples: int) -> list:
-    """Load GSM8K test split from HuggingFace datasets."""
+    """从 HuggingFace datasets 加载 GSM8K 测试集。"""
     from datasets import load_dataset as hf_load_dataset
 
     print(f"Loading GSM8K test split (first {max_samples} samples)...")
@@ -209,7 +209,7 @@ def run_benchmark(config: dict) -> dict:
             import torch
             torch.cuda.empty_cache()
 
-    # Print summary
+    # 打印摘要
     from benchmarks.shared.evaluate_common import print_summary, compute_stats, compute_agreement, _mean, _get_field
 
     modes = []
@@ -222,7 +222,7 @@ def run_benchmark(config: dict) -> dict:
     if rosetta_results is not None:
         modes.append(("Rosetta", 13, rosetta_results))
 
-    # Compute agreement across available modes
+    # 计算可用模式之间的一致性
     available = {}
     if direct_results is not None:
         available["direct"] = direct_results
@@ -250,7 +250,7 @@ def run_benchmark(config: dict) -> dict:
             print(f"  {label} parallel speedup potential: {mean_speedup:.1f}x "
                   f"(with multi-GPU specialist execution)")
 
-    # Save results
+    # 保存结果
     from benchmarks.shared.results import save_results
 
     if output_dir is None:

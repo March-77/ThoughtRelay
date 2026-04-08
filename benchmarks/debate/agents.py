@@ -1,4 +1,4 @@
-"""Agent definitions and prompt builders for Debate benchmark.
+"""Debate 基准测试的 Agent 定义和 prompt 构建器。
 
 Topology:
     3 agents x N rounds --> majority vote
@@ -19,7 +19,7 @@ from typing import Dict, List, Optional
 
 @dataclass
 class Agent:
-    """A single agent in the debate."""
+    """辩论中的单个 Agent。"""
     name: str
     role: str
     perspective: str
@@ -95,9 +95,9 @@ def build_text_prompt(
     round_num: int,
     num_rounds: int,
 ) -> List[Dict[str, str]]:
-    """Build chat messages for text mode agents.
+    """构建 text 模式 Agent 的聊天消息。
 
-    In text mode, the full debate transcript is included in the prompt.
+    在 text 模式下， full debate transcript is included in the prompt.
     """
     if round_num == 0 and not transcript:
         context_section = "This is the opening round — no prior debate."
@@ -155,7 +155,7 @@ def extract_yes_no(text: str) -> Optional[str]:
 
 
 def majority_vote(answers: List[Optional[str]]) -> Optional[str]:
-    """Compute majority vote from a list of Yes/No answers."""
+    """从 Yes/No 答案列表中计算多数投票。"""
     valid = [a for a in answers if a in ("Yes", "No")]
     if not valid:
         return None
@@ -165,5 +165,5 @@ def majority_vote(answers: List[Optional[str]]) -> Optional[str]:
         return "Yes"
     elif no_count > yes_count:
         return "No"
-    # Tie — no majority
+    # 平局 — 无多数
     return None

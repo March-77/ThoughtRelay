@@ -1,4 +1,4 @@
-"""Modal benchmark: vLLM latent thinking vs baseline on GSM8K.
+"""Modal 基准测试: vLLM latent thinking vs baseline on GSM8K.
 
 Compares vLLM extend-pattern latent steps against baseline (no latent)
 on Qwen2.5-7B-Instruct. Measures accuracy, latency, and memory.
@@ -29,7 +29,7 @@ image = (
 
 
 def extract_gsm8k_answer(text: str) -> str:
-    """Extract the numeric answer from GSM8K model output."""
+    """从 GSM8K 模型输出中提取数值答案。"""
     import re
     # Look for #### pattern (GSM8K standard)
     match = re.search(r"####\s*(-?\d[\d,]*)", text)
@@ -51,7 +51,7 @@ def extract_gsm8k_answer(text: str) -> str:
 
 
 def extract_gsm8k_gold(answer_text: str) -> str:
-    """Extract gold answer from GSM8K dataset."""
+    """从 GSM8K 数据集中提取标准答案。"""
     import re
     match = re.search(r"####\s*(-?\d[\d,]*)", answer_text)
     if match:
@@ -65,7 +65,7 @@ def extract_gsm8k_gold(answer_text: str) -> str:
     timeout=7200,  # 2 hours for 7B model
 )
 def run_gsm8k_benchmark(n_problems: int = 50, latent_steps: int = 20):
-    """Run GSM8K benchmark comparing vLLM latent vs baseline."""
+    """运行 vLLM latent 与基线对比的 GSM8K 基准测试。"""
     import json
     import os
     import tempfile
@@ -85,7 +85,7 @@ def run_gsm8k_benchmark(n_problems: int = 50, latent_steps: int = 20):
     print(f"n_problems={n_problems}, latent_steps={N}")
     print(f"{'=' * 60}")
 
-    # Load dataset and tokenizer
+    # 加载数据集 and tokenizer
     ds = load_dataset("openai/gsm8k", "main", split="test")
     tokenizer = AutoTokenizer.from_pretrained(MODEL)
     pad_id = tokenizer.pad_token_id or tokenizer.eos_token_id

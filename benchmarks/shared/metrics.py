@@ -1,4 +1,4 @@
-"""GPU memory tracking for benchmarks."""
+"""基准测试的 GPU 显存跟踪。"""
 
 from contextlib import contextmanager
 
@@ -11,7 +11,7 @@ def gpu_memory_tracker(device: str):
 
     Usage:
         with gpu_memory_tracker("cuda") as tracker:
-            # ... do work ...
+            # ... 执行工作 ...
         peak_mb = tracker["peak_memory_mb"]  # None if not CUDA
     """
     result = {"peak_memory_mb": None}

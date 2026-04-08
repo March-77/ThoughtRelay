@@ -1,4 +1,4 @@
-"""Direct single-agent baseline for Compiler benchmark."""
+"""Direct single-agent baseline for Compiler 基准测试。"""
 
 import time
 from typing import Any, Dict, List
@@ -24,7 +24,7 @@ def run_direct_pipeline(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> Dict:
-    """Solve a single MATH-500 problem with one agent (no chain)."""
+    """使用单个 Agent 解决单个 MATH-500 问题（无链式调用）。"""
     with gpu_memory_tracker(device) as mem:
         t0 = time.perf_counter()
 
@@ -88,7 +88,7 @@ def run_direct_benchmark(
     top_p: float = 0.95,
     verbose: bool = False,
 ) -> List[Dict]:
-    """Run direct single-agent pipeline on MATH-500 samples."""
+    """在 MATH-500 样本上运行直接单 Agent 管道。"""
     results = []
     for i, sample in enumerate(dataset):
         if verbose:

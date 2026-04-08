@@ -1,18 +1,18 @@
-"""THOUGHTRELAY protocol errors."""
+"""THOUGHTRELAY 协议错误定义。"""
 
 from typing import Optional
 
 
 class THOUGHTRELAYError(Exception):
-    """Base error for all THOUGHTRELAY operations."""
+    """所有 THOUGHTRELAY 操作的基础异常类。"""
 
 
 class ConfigurationError(THOUGHTRELAYError):
-    """Raised for invalid configuration or arguments to THOUGHTRELAY functions."""
+    """THOUGHTRELAY 函数的配置或参数无效时抛出。"""
 
 
 class InvalidMagicError(THOUGHTRELAYError):
-    """Raised when the magic bytes don't match 0x4156."""
+    """魔数字节不匹配 0x4156 时抛出。"""
 
     def __init__(self, got: bytes):
         self.got = got
@@ -20,7 +20,7 @@ class InvalidMagicError(THOUGHTRELAYError):
 
 
 class UnsupportedVersionError(THOUGHTRELAYError):
-    """Raised when the protocol version is not supported."""
+    """协议版本不受支持时抛出。"""
 
     def __init__(self, version: int):
         self.version = version
@@ -28,11 +28,11 @@ class UnsupportedVersionError(THOUGHTRELAYError):
 
 
 class DecodeError(THOUGHTRELAYError):
-    """Raised when a message cannot be decoded."""
+    """消息无法解码时抛出。"""
 
 
 class TransportError(THOUGHTRELAYError):
-    """Raised on transport-layer failures (HTTP errors, timeouts)."""
+    """传输层故障时抛出（HTTP 错误、超时等）。"""
 
     def __init__(self, message: str, status_code: Optional[int] = None):
         self.status_code = status_code
@@ -40,15 +40,15 @@ class TransportError(THOUGHTRELAYError):
 
 
 class HandshakeError(THOUGHTRELAYError):
-    """Raised when handshake negotiation fails."""
+    """握手协商失败时抛出。"""
 
 
 class SessionError(THOUGHTRELAYError):
-    """Raised on session-related failures."""
+    """会话相关故障时抛出。"""
 
 
 class SessionExpiredError(SessionError):
-    """Raised when a session has expired."""
+    """会话已过期时抛出。"""
 
     def __init__(self, session_id: str):
         self.session_id = session_id
@@ -56,7 +56,7 @@ class SessionExpiredError(SessionError):
 
 
 class ShapeMismatchError(THOUGHTRELAYError):
-    """Raised when tensor shapes don't match expectations."""
+    """张量形状与预期不匹配时抛出。"""
 
     def __init__(self, expected: tuple, got: tuple):
         self.expected = expected
@@ -65,20 +65,20 @@ class ShapeMismatchError(THOUGHTRELAYError):
 
 
 class ProjectionError(THOUGHTRELAYError):
-    """Raised when cross-model projection or realignment fails."""
+    """跨模型投影或重新对齐失败时抛出。"""
 
 
-# Deprecated alias — use ProjectionError instead
+# 已废弃的别名 —— 请使用 ProjectionError
 RealignmentError = ProjectionError
 
 
 
 class IncompatibleModelsError(HandshakeError):
-    """Raised when models are incompatible for latent communication."""
+    """模型不兼容无法进行 LATENT 通信时抛出。"""
 
 
 class EngineNotAvailableError(THOUGHTRELAYError):
-    """Raised when a required engine backend is not available."""
+    """所需引擎后端不可用时抛出。"""
 
     def __init__(self, engine: str):
         self.engine = engine

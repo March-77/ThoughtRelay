@@ -1,4 +1,4 @@
-"""Agent definitions and prompt builders for HotpotQA benchmark.
+"""HotpotQA 基准测试的 Agent 定义和 prompt 构建器。
 
 Default 2-agent setup:
 1. Finder — Reads paragraphs, identifies relevant supporting facts
@@ -16,7 +16,7 @@ from typing import Dict, List
 
 @dataclass
 class Agent:
-    """A single agent in the pipeline."""
+    """管道中的单个 Agent。"""
     name: str
     role: str
 
@@ -64,9 +64,9 @@ def build_latent_prompt(
     question: str,
     paragraphs_text: str = "",
 ) -> List[Dict[str, str]]:
-    """Build chat messages for latent mode agents.
+    """构建 latent 模式 Agent 的聊天消息。
 
-    In latent mode, prior context is carried via KV-cache.
+    在 latent 模式下，前序上下文通过 KV-cache.
     """
     if role == "finder":
         user_prompt = (
@@ -78,8 +78,8 @@ def build_latent_prompt(
             f"Identify the relevant facts and reasoning chain:"
         )
     elif role == "answerer":
-        # In latent mode, the Answerer gets the question but NOT the paragraphs.
-        # The Finder's KV-cache carries the model's understanding of the context.
+        # 在 latent 模式下，Answerer 获取问题但不获取段落。
+        # Finder 的 KV-cache 携带模型对上下文的理解。
         user_prompt = (
             f"You are an Answerer Agent. A Finder agent has already analyzed "
             f"the relevant paragraphs for you. Use their analysis to answer "
@@ -131,9 +131,9 @@ def build_text_prompt(
     paragraphs_text: str = "",
     context: str = "",
 ) -> List[Dict[str, str]]:
-    """Build chat messages for text mode agents.
+    """构建 text 模式 Agent 的聊天消息。
 
-    In text mode, prior agents' text output is included in the prompt.
+    在 text 模式下，前序 Agent' text output is included in the prompt.
     """
     if role == "finder":
         user_content = (
